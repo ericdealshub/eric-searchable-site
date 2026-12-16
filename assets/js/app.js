@@ -1,0 +1,77 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const config = window.HUB_CONFIG || {};
+  let client = null, entries = [], activeFilter = "all";
+  const escapeHTML = (value="") => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const dateText = value => value ? new Date(value).toLocaleDateString(undefined,{year:"numeric",month:"short",day:"numeric"}) : "";
+  const fileIcon = type => type?.startsWith("image/") ? "▧" : type?.startsWith("video/") ? "▶" : type?.startsWith("audio/") ? "♫" : "↓";
+  const toast = msg => { const el=$("toast"); if(!el)return; el.textContent=msg; el.classList.add("show"); setTimeout(()=>el.classList.remove("show"),3000); };
+  const card = item => {
+    const cover = item.cover_url || (item.file_type?.startsWith("image/") ? item.file_url : "");
+    const image = cover ? `<img src="${escapeHTML(cover)}" alt="" loading="lazy">` : `<div class="card-placeholder">${fileIcon(item.file_type || "")}</div>`;
+    return `<article class="content-card"><button class="card-open" data-open="${item.id}" aria-label="Open ${escapeHTML(item.title)}">${image}<div class="card-content"><div class="card-meta"><span>${escapeHTML(item.category || item.kind)}</span><time>${dateText(item.created_at)}</time></div><h3>${escapeHTML(item.title)}</h3><p>${escapeHTML(item.summary || "")}</p><span class="card-more">Explore entry ↗</span></div></button></article>`;
+  };
+  const resourceRow = item => `<article class="resource-row"><span class="resource-icon">${fileIcon(item.file_type)}</span><div class="resource-info"><b>${escapeHTML(item.title)}</b><small>${escapeHTML(item.summary || "")}</small></div><a class="download-link" href="${escapeHTML(item.file_url || item.external_url || "#")}" target="_blank" rel="noopener">${item.file_url ? "Open / download ↓" : "View ↗"}</a></article>`;
+  const mediaCard = item => {
+    let preview = "";
+    if(item.file_type?.startsWith("image/")) preview=`<img src="${escapeHTML(item.file_url)}" alt="${escapeHTML(item.title)}" loading="lazy">`;
+    else if(item.file_type?.startsWith("video/")) preview=`<video src="${escapeHTML(item.file_url)}" controls preload="metadata"></video>`;
+    else if(item.file_type?.startsWith("audio/")) preview=`<div class="audio-preview">♫<audio src="${escapeHTML(item.file_url)}" controls preload="metadata"></audio></div>`;
+    else preview=`<div class="card-placeholder">${fileIcon(item.file_type)}</div>`;
+    return `<article class="media-card">${preview}<div class="media-caption"><b>${escapeHTML(item.title)}</b><p>${escapeHTML(item.summary || "")}</p>${item.file_url ? `<a href="${escapeHTML(item.file_url)}" target="_blank" rel="noopener">Open media ↗</a>`:""}</div></article>`;
+  };
+  function render() {
+    const projects=entries.filter(x=>x.kind==="project"), articles=entries.filter(x=>x.kind==="article"), resources=entries.filter(x=>x.kind==="resource"), media=entries.filter(x=>x.kind==="media");
+    $("projectGrid").innerHTML=projects.length?projects.slice(0,3).map(card).join(""):'<div class="empty-state">No projects published yet. Check back soon.</div>';
+    $("articleGrid").innerHTML=articles.length?articles.slice(0,3).map(card).join(""):'<div class="empty-state">No articles published yet. New writing will appear here.</div>';
+    $("resourceList").innerHTML=resources.length?resources.slice(0,5).map(resourceRow).join(""):'<div class="empty-state">No resources published yet.</div>';
+    $("mediaGrid").innerHTML=media.length?media.slice(0,6).map(mediaCard).join(""):'<div class="empty-state">No media published yet.</div>';
+    const q=($("searchInput")?.value || "").toLowerCase();
+    const filtered=entries.filter(x=>(activeFilter==="all" || x.kind===activeFilter) && [x.title,x.summary,x.body,x.category,(x.tags||[]).join(" ")].join(" ").toLowerCase().includes(q));
+    $("allGrid").innerHTML=filtered.length?filtered.map(card).join(""):'<div class="empty-state">Nothing matched your search.</div>';
+  }
+  function openEntry(id) {
+    const item=entries.find(x=>x.id===id); if(!item)return;
+    const body=escapeHTML(item.body || "").replace(/\n/g,"<br>");
+    const attachment=item.file_url ? (item.file_type?.startsWith("image/")?`<img class="dialog-image" src="${escapeHTML(item.file_url)}" alt="${escapeHTML(item.title)}">`:item.file_type?.startsWith("video/")?`<video class="dialog-media" src="${escapeHTML(item.file_url)}" controls></video>`:item.file_type?.startsWith("audio/")?`<audio class="dialog-audio" src="${escapeHTML(item.file_url)}" controls></audio>`:`<a class="btn btn-primary" href="${escapeHTML(item.file_url)}" target="_blank" rel="noopener">Download ${escapeHTML(item.file_name || "file")} ↓</a>`):"";
+    $("dialogBody").innerHTML=`<p class="eyebrow">${escapeHTML(item.category || item.kind)} · ${dateText(item.created_at)}</p><h2>${escapeHTML(item.title)}</h2><p class="dialog-summary">${escapeHTML(item.summary || "")}</p>${item.cover_url?`<img class="dialog-image" src="${escapeHTML(item.cover_url)}" alt="">`:""}${attachment}<div class="dialog-text">${body}</div>${item.external_url?`<p><a class="text-link" href="${escapeHTML(item.external_url)}" target="_blank" rel="noopener">Visit related link ↗</a></p>`:""}`;
+    $("contentDialog").showModal();
+  }
+  document.addEventListener("click",e=>{
+    const open=e.target.closest("[data-open]"); if(open){openEntry(open.dataset.open);return;}
+    const filter=e.target.closest("[data-filter]"); if(filter){activeFilter=filter.dataset.filter;document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("active",x===filter));render();}
+    const jump=e.target.closest("[data-filter-link]"); if(jump){activeFilter=jump.dataset.filterLink;document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("active",x.dataset.filter===activeFilter));setTimeout(render,0);}
+  });
+  $("searchInput").addEventListener("input",render);
+  $("dialogClose").addEventListener("click",()=>$("contentDialog").close());
+  $("contentDialog").addEventListener("click",e=>{if(e.target===$("contentDialog"))$("contentDialog").close();});
+  $("menuToggle").addEventListener("click",()=>$("mainNav").classList.toggle("nav-open"));
+  $("mainNav").addEventListener("click",e=>{if(e.target.tagName==="A")$("mainNav").classList.remove("nav-open");});
+  $("year").textContent=new Date().getFullYear();
+  async function loadProfile() {
+    if(!client) return;
+    try {
+      const {data,error}=await client.from("hub_profile").select("*").eq("id",1).maybeSingle();
+      if(error || !data) return;
+      if(data.display_name) $("profileName").textContent=data.display_name;
+      if(data.bio) $("profileBio").textContent=data.bio;
+      if(data.profile_photo_url) $("profilePhoto").src=data.profile_photo_url;
+      const qualifications=data.qualifications||[];
+      const docs=data.qualification_docs||[];
+      const list=$("qualificationList");
+      const items=qualifications.map(q=>`<li>${escapeHTML(q)}</li>`).join("");
+      const links=docs.map(d=>`<li><a href="${escapeHTML(d.url)}" target="_blank" rel="noopener">${escapeHTML(d.name||"View certificate")} ↗</a></li>`).join("");
+      list.innerHTML=(items||links)?`<ul>${items}${links}</ul>`:'<p class="qualification-placeholder">My qualifications and certificates will be added here.</p>';
+    } catch(err) { console.warn("Profile details could not be loaded.",err); }
+  }
+  async function load() {
+    if(!config.SUPABASE_URL || config.SUPABASE_URL.includes("YOUR_")) return;
+    try {
+      client=window.supabase.createClient(config.SUPABASE_URL,config.SUPABASE_ANON_KEY);
+      const {data,error}=await client.from("hub_entries").select("*").eq("published",true).order("created_at",{ascending:false});
+      if(error)throw error;
+      entries=data||[]; render(); await loadProfile();
+    } catch(err) { console.error(err); toast("The content library is not connected yet."); }
+  }
+  render(); load();
+})();

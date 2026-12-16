@@ -1,0 +1,13 @@
+ERIC'S WEB HUB — PROFILE & QUALIFICATIONS UPDATE
+
+This version adds:
+- Public About section with profile photo placeholder.
+- Public qualifications/certificates list.
+- Admin dashboard controls to upload/replace profile photo.
+- Editable display name and biography.
+- Qualifications entered one per line.
+- Optional multiple certificate file uploads (PDF, DOC/DOCX, images).
+- Supabase hub_profile table and RLS policies.
+
+IMPORTANT:
+If Supabase was already configured with the previous package, run the updated supabase-setup.sql again in SQL Editor to create hub_profile and its policies. Existing project/article/resource/media entries are not deleted.

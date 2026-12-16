@@ -1,0 +1,1 @@
+Eric's Web Hub now includes a shared favicon.svg used by both the public website and the admin dashboard. It appears in supported browser tabs and bookmarks. Upload favicon.svg to the repository root together with the updated index.html and admin.html.

@@ -37,7 +37,7 @@ Run `media-corner-setup.sql` in the SQL Editor of the existing Supabase project.
 - The Worker validates the Supabase access token and checks membership in `hub_admins` on every storage API request.
 - R2 bucket access is private and available only through this Worker.
 - Object keys are scoped to the authenticated Supabase user ID.
-- Download links are HMAC-signed and expire after 10 minutes.
+- Download links are HMAC-signed and expire after 24 hours.
 - File metadata is protected by Supabase RLS and only an approved administrator can read or modify their own rows.
 - Never put a Supabase service-role key or R2 access secret in browser code or GitHub.
 

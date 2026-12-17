@@ -30,7 +30,7 @@
  $("lib-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$("lib-login-message").textContent="Signing in…";try{const r=await client().auth.signInWithPassword({email:$("lib-email").value.trim(),password:$("lib-password").value});if(r.error)throw r.error;await enter(r.data.user);}catch(err){$("lib-login-message").textContent=err.message||"Sign in failed.";}finally{b.disabled=false;}});
  $("lib-signout").addEventListener("click",async()=>{await db.auth.signOut();user=null;files=[];$("lib-app").hidden=true;$("lib-login").hidden=false;$("lib-signout").hidden=true;$("lib-account-label").textContent="Private library";});
  $("lib-search").addEventListener("input",renderAll);$("lib-filter").addEventListener("change",renderAll);
- document.addEventListener("click",e=>{const p=e.target.closest("[data-play]");if(p){const f=files.find(x=>String(x.id)===p.dataset.play);if(f)play(f);} });
+ document.addEventListener("click",e=>{const p=e.target.closest("[data-play]");if(p&&p.id!=="hero-play"){const f=files.find(x=>String(x.id)===p.dataset.play);if(f)play(f);} });
  $("hero-play").addEventListener("click",()=>{const f=files.find(x=>String(x.id)===$("hero-play").dataset.play);if(f)play(f);});
  $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});$("player-stage").innerHTML="";$("player-modal").hidden=true;});
  $("player-modal").addEventListener("click",e=>{if(e.target===$("player-modal"))$("player-close").click();});

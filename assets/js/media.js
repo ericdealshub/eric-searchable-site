@@ -25,7 +25,7 @@
     $("mc-files-list").innerHTML='<p class="mc-empty">Loading…</p>';
     const r=await db.from("hub_private_files").select("*").order("folder_path").order("name");
     if(r.error)throw r.error;files=r.data||[];render();
-    const used=files.reduce((s,f)=>s+Number(f.size_bytes||0),0),quota=10*1024**3;
+    const used=files.reduce((s,f)=>s+Number(f.size_bytes||0),0),quota=10*1000**3;
     $("mc-storage-text").textContent=sizeText(used)+" / 10 GB";
     $("mc-storage-bar").style.width=Math.min(100,used/quota*100)+"%";
     $("mc-storage-note").textContent="Free-tier storage cap: 10 GB. New uploads are blocked before exceeding this configured limit.";

@@ -193,10 +193,27 @@
   $("mc-list-view").addEventListener("click",()=>{viewMode="list";$("mc-list-view").classList.add("active");$("mc-grid-view").classList.remove("active");render();});
   $("mc-grid-view").addEventListener("click",()=>{viewMode="grid";$("mc-grid-view").classList.add("active");$("mc-list-view").classList.remove("active");render();});
   document.querySelector(".mc-sidebar").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;category=b.dataset.category;folder="";document.querySelectorAll(".mc-side-link").forEach(x=>x.classList.toggle("active",x===b));render();});
-  $("mc-sort").addEventListener("change",render);
-  $("mc-list-view").addEventListener("click",()=>{viewMode="list";$("mc-list-view").classList.add("active");$("mc-grid-view").classList.remove("active");render();});
-  $("mc-grid-view").addEventListener("click",()=>{viewMode="grid";$("mc-grid-view").classList.add("active");$("mc-list-view").classList.remove("active");render();});
-  document.querySelector(".mc-sidebar").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;category=b.dataset.category;folder="";document.querySelectorAll(".mc-side-link").forEach(x=>x.classList.toggle("active",x===b));render();});$("mc-refresh").addEventListener("click",()=>refresh().catch(e=>say(e.message,true)));
+  $("mc-transfer-list").addEventListener("click",async e=>{
+    const b=e.target.closest("button");if(!b)return;
+    const id=b.dataset.resumeTask||b.dataset.removeTask;if(!id)return;
+    const all=getTasks(),states=getStates(),st=states[id];
+    if(b.dataset.removeTask){
+      const task=all[id];
+      if(!confirm(task&&task.status==="completed"?"Remove this completed task from the list?":"Remove this unfinished task and abandon its saved upload parts?"))return;
+      if(st&&st.key&&st.uploadId){
+        try{await api("/api/abort",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId})});}
+        catch(err){say("Could not clear the unfinished cloud upload: "+err.message,true);return;}
+        delete states[id];setStates(states);
+      }
+      delete all[id];localStorage.setItem(TASKS,JSON.stringify(all));renderTransfers();return;
+    }
+    const picker=$("mc-files");picker.dataset.resumeId=id;picker.click();
+  });
+  $("mc-clear-finished").addEventListener("click",()=>{
+    const all=getTasks();Object.keys(all).forEach(id=>{if(all[id].status==="completed")delete all[id];});
+    localStorage.setItem(TASKS,JSON.stringify(all));renderTransfers();
+  });
+  $("mc-refresh").addEventListener("click",()=>refresh().catch(e=>say(e.message,true)));
   $("mc-logout").addEventListener("click",async()=>{await db.auth.signOut();location.reload();});
   $("mc-player").addEventListener("click",async e=>{const b=e.target.closest("[data-preview-download]");if(!b)return;const f=files.find(x=>x.id===b.dataset.previewDownload);if(f)try{await openFile(f,true);}catch(err){say(err.message,true);}});
   $("mc-files-list").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;try{

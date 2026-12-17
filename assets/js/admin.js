@@ -375,10 +375,53 @@
       const filtered=collected.filter(x=>x.path.toLowerCase().includes(q));
       host.innerHTML=filtered.length?filtered.map(x=>{
         const url=db.storage.from(bucket).getPublicUrl(x.path).data.publicUrl;
-        return '<article class="admin-asset-row"><div><b>'+esc(x.name)+'</b><small>'+esc(x.path)+' · '+(((x.metadata.size||0)/1048576).toFixed(2))+' MB</small></div><div class="entry-actions"><button type="button" data-copy-asset="'+esc(url)+'">Copy link</button><button type="button" class="danger" data-delete-asset="'+esc(x.path)+'">Delete</button></div></article>';
+        return '<article class="admin-asset-row"><div><b>'+esc(x.name)+'</b><small>'+esc(x.path)+' · '+(((x.metadata.size||0)/1048576).toFixed(2))+' MB</small></div><div class="entry-actions"><button type="button" data-copy-asset="'+esc(url)+'">Copy link</button><button type="button" data-rename-asset="'+esc(x.path)+'">Rename</button><button type="button" data-move-asset="'+esc(x.path)+'">Move</button><button type="button" class="danger" data-delete-asset="'+esc(x.path)+'">Delete</button></div></article>';
       }).join(""):'<p class="muted">No uploaded files found for this account.</p>';
       $("assetCount").textContent=filtered.length+" files";
     }catch(error){host.textContent="Could not load storage: "+error.message;}
+  }
+  async function relocateAsset(path,newPath) {
+    const bucket=cfg.STORAGE_BUCKET||"hub-media";
+    const oldUrl=db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+    const {error:moveError}=await db.storage.from(bucket).move(path,newPath);
+    if(moveError)throw moveError;
+    const newUrl=db.storage.from(bucket).getPublicUrl(newPath).data.publicUrl;
+    try{
+      const {data:rows,error:readError}=await db.from("hub_entries").select("id,file_url,cover_url");
+      if(readError)throw readError;
+      for(const row of rows||[]){
+        const patch={};
+        if(row.file_url===oldUrl)patch.file_url=newUrl;
+        if(row.cover_url===oldUrl)patch.cover_url=newUrl;
+        if(Object.keys(patch).length){const {error}=await db.from("hub_entries").update({...patch,updated_at:new Date().toISOString()}).eq("id",row.id);if(error)throw error;}
+      }
+      const {data:profile,error:profileError}=await db.from("hub_profile").select("id,profile_photo_url,qualification_docs").eq("id",1).maybeSingle();
+      if(profileError)throw profileError;
+      if(profile){
+        const patch={};
+        if(profile.profile_photo_url===oldUrl)patch.profile_photo_url=newUrl;
+        if((profile.qualification_docs||[]).some(x=>x.url===oldUrl))patch.qualification_docs=profile.qualification_docs.map(x=>x.url===oldUrl?{...x,url:newUrl}:x);
+        if(Object.keys(patch).length){const {error}=await db.from("hub_profile").update({...patch,updated_at:new Date().toISOString()}).eq("id",1);if(error)throw error;}
+      }
+    }catch(error){
+      await db.storage.from(bucket).move(newPath,path);
+      throw Error("The file was moved, but updating its content links failed: "+error.message);
+    }
+    toast("File updated and linked content refreshed.");
+    await loadAssetLibrary();
+  }
+  async function manageAsset(path,action) {
+    const parts=path.split("/"),name=parts.pop(),parent=parts.join("/");
+    if(action==="rename"){
+      const next=prompt("New file name:",name);if(next===null||!next.trim())return;
+      await relocateAsset(path,parent+"/"+cleanPathPart(next.trim()));
+    }else{
+      const destination=prompt("Destination folder (relative to your storage root; leave blank for root):","");
+      if(destination===null)return;
+      const clean=destination.split("/").filter(Boolean).map(cleanPathPart).join("/");
+      const newPath=[currentUser.id,clean,uniqueId(),name].filter(Boolean).join("/");
+      await relocateAsset(path,newPath);
+    }
   }
   async function deleteAsset(path) {
     const bucket=cfg.STORAGE_BUCKET||"hub-media",url=db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
@@ -714,6 +757,9 @@
     const copy=e.target.closest("[data-copy-asset]"),del=e.target.closest("[data-delete-asset]");
     try{
       if(copy){await navigator.clipboard.writeText(copy.dataset.copyAsset);toast("File link copied.");}
+      const rename=e.target.closest("[data-rename-asset]"),move=e.target.closest("[data-move-asset]");
+      if(rename)await manageAsset(rename.dataset.renameAsset,"rename");
+      if(move)await manageAsset(move.dataset.moveAsset,"move");
       if(del)await deleteAsset(del.dataset.deleteAsset);
     }catch(error){toast(error.message||"Storage action failed.");}
   });

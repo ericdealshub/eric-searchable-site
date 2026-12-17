@@ -4,7 +4,7 @@ This Worker is the private storage gateway for the separate Media Corner page. T
 
 ## One-time Cloudflare setup
 
-You can do this from a phone using the Cloudflare dashboard; Wrangler is optional. In Cloudflare, create a Standard R2 bucket named `erics-media-corner`, then open **Workers & Pages → Create → Worker → Edit code**. Paste the contents of `worker.js`, save and deploy. In the Worker settings, add an R2 bucket binding named `MEDIA_BUCKET` pointing to `erics-media-corner`; add the variable `SUPABASE_URL` with your existing project URL; add `SUPABASE_ANON_KEY` and `DOWNLOAD_SECRET` as encrypted secrets. Set `SITE_ORIGIN` to `https://ericdealshub.github.io`, `MAX_STORAGE_BYTES` to `10737418240`, and `UPLOAD_PART_BYTES` to `33554432`. Then copy the deployed `workers.dev` URL into `assets/js/config.js` as `MEDIA_API_URL`.
+You can do this from a phone using the Cloudflare dashboard; Wrangler is optional. In Cloudflare, create a Standard R2 bucket named `erics-media-corner`, then open **Workers & Pages → Create → Worker → Edit code**. Paste the contents of `worker.js`, save and deploy. In the Worker settings, add an R2 bucket binding named `MEDIA_BUCKET` pointing to `erics-media-corner`; add the variable `SUPABASE_URL` with your existing project URL; add `SUPABASE_ANON_KEY` and `DOWNLOAD_SECRET` as encrypted secrets. Set `SITE_ORIGIN` to `https://ericdealshub.github.io`, `MAX_STORAGE_BYTES` to `10000000000`, and `UPLOAD_PART_BYTES` to `33554432`. Then copy the deployed `workers.dev` URL into `assets/js/config.js` as `MEDIA_API_URL`.
 
 The command-line instructions below are an alternative deployment route.
 
@@ -29,7 +29,7 @@ The command-line instructions below are an alternative deployment route.
 9. Copy the deployed Worker URL (usually `https://erics-media-corner.<account>.workers.dev`).
 10. Put that URL in `assets/js/config.js` as `MEDIA_API_URL`, without a trailing slash, then commit the configuration update.
 
-If your Cloudflare account requires a payment method to activate R2 billing, do not enable a paid plan or proceed unless you accept the account's billing terms. The app is configured to stop uploads at 10 GiB, but Cloudflare usage and billing should still be monitored.
+If your Cloudflare account requires a payment method to activate R2 billing, do not enable a paid plan or proceed unless you accept the account's billing terms. The app is configured to stop uploads at 10 GB, but Cloudflare usage and billing should still be monitored.
 
 ## Supabase setup
 
@@ -50,7 +50,7 @@ Run `media-corner-setup.sql` in the SQL Editor of the existing Supabase project.
 - Multipart uploads use 32 MiB parts. Parts are uploaded sequentially and retried up to three times.
 - Upload IDs and completed-part ETags are saved in browser local storage. If a transfer is interrupted, reselect the same file (same name, size and last-modified time) to resume it.
 - R2 supports multipart objects up to 4.995 TiB and up to 10,000 parts. This implementation is configured for files above 6 GB.
-- The configured per-user storage ceiling is 10 GiB to stay within the R2 free storage allowance. It is a safety ceiling, not a promise that every other Cloudflare operation or account service will always remain free.
+- The configured per-user storage ceiling is 10 GB to stay within the R2 free storage allowance. It is a safety ceiling, not a promise that every other Cloudflare operation or account service will always remain free.
 - R2 free allowance: 10 GB-month Standard storage, 1 million Class A operations, 10 million Class B operations and no internet egress fee. Above the free storage allowance, Standard storage is charged per GB-month. A 100 GB library is not free.
 - Folder names and hierarchy are stored in the private Supabase metadata table; the underlying R2 object key is opaque and never publicly exposed.
 

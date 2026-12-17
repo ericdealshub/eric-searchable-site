@@ -1,13 +1,17 @@
 (() => {
   const $ = id => document.getElementById(id), cfg = window.HUB_CONFIG || {};
   const API = String(cfg.MEDIA_API_URL || "").replace(/\/$/,""), PART = 32*1024*1024;
-  const STATE = "erics_media_corner_uploads_v1";
+  const STATE = "erics_media_corner_uploads_v1", TASKS = "erics_media_corner_tasks_v1";
   let db, user, files=[], folder="",category="all",viewMode="list";
   const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const sizeText = n => {if(!n)return "0 B";const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<4){n/=1024;i++;}return n.toFixed(i?1:0)+" "+u[i];};
   const say = (s,bad=false) => {$("mc-status").textContent=s;$("mc-status").style.color=bad?"#ff9da9":"";};
   const getStates = () => {try{return JSON.parse(localStorage.getItem(STATE)||"{}");}catch{return {};}};
   const setStates = s => localStorage.setItem(STATE,JSON.stringify(s));
+  const getTasks = () => {try{return JSON.parse(localStorage.getItem(TASKS)||"{}");}catch{return {};}};
+  function saveTask(id,patch){const all=getTasks();all[id]={...(all[id]||{}),...patch,id,updatedAt:Date.now()};localStorage.setItem(TASKS,JSON.stringify(all));renderTransfers();}
+  function renderTransfers(){const host=$("mc-transfer-list");if(!host)return;const tasks=getTasks(),parts=getStates();Object.keys(parts).forEach(id=>{if(!tasks[id]){const bits=id.split("|");tasks[id]={id,name:bits[0]||"Previously started upload",size:Number(bits[1])||0,lastModified:Number(bits[2])||0,status:"paused",message:"Previous upload found. Select the original file to resume.",progress:0,updatedAt:Date.now()};}});Object.values(tasks).forEach(t=>{if(t.status==="uploading"){t.status="paused";t.message="Browser was refreshed or closed. Select the original file to resume.";t.updatedAt=Date.now();}});localStorage.setItem(TASKS,JSON.stringify(tasks));const all=Object.values(tasks).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));host.innerHTML=all.length?all.map(t=>{const resume=["paused","cancelled","queued","uploading"].includes(t.status);return '<article class="mc-transfer-card"><div class="mc-transfer-card-top"><div><strong>'+esc(t.name)+'</strong><small class="mc-transfer-meta">'+sizeText(Number(t.size)||0)+'</small></div><span class="mc-transfer-status">'+esc(t.status)+'</span></div><progress max="100" value="'+(Number(t.progress)||0)+'"></progress><div class="mc-transfer-status">'+esc(t.message||"") +'</div><div class="mc-transfer-actions">'+(resume?'<button type="button" data-resume-task="'+esc(t.id)+'">Resume / reselect file</button>':"")+(t.status==="completed"?'<button type="button" data-remove-task="'+esc(t.id)+'">Remove</button>':"")+(t.status!=="completed"?'<button type="button" class="mc-remove-task" data-remove-task="'+esc(t.id)+'">Remove task</button>':"")+'</div></article>';}).join(""):'<p class="mc-empty">No saved upload tasks yet.</p>';}
+  function taskUpdate(id,status,message,progress){saveTask(id,{status,message,progress:progress??(getTasks()[id]?.progress||0)});}
   const fileId = f => [f.name,f.size,f.lastModified].join("|");
   async function accessToken(){const r=await db.auth.getSession();if(!r.data.session)throw Error("Your session expired. Sign in again.");return r.data.session.access_token;}
   async function api(path,opts={}){
@@ -116,27 +120,28 @@
   async function uploadFile(f,relative,index,total){
     const row=document.createElement("div");row.className="mc-queue-item";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Preparing…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Cancel upload</button>";$("mc-queue").appendChild(row);
     const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),states=getStates(),id=fileId(f);let st=states[id];
-    cancel.addEventListener("click",()=>{cancel.disabled=true;cancel.textContent="Cancelling…";controller.abort();});
+    saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Preparing upload",progress:0});
+    cancel.addEventListener("click",()=>{cancel.disabled=true;cancel.textContent="Cancelling…";taskUpdate(id,"cancelled","Upload cancelled; completed parts are saved.",bar.value);controller.abort();});
     try{
       if(!st){const init=await api("/api/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({size:f.size,mimeType:f.type||mimeOf(f)})});st={key:init.key,uploadId:init.uploadId,partSize:init.partSize||PART,parts:[]};states[id]=st;setStates(states);}
       const partSize=st.partSize||PART,count=Math.ceil(f.size/partSize);
-      for(let n=1;n<=count;n++){if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");if(st.parts.some(p=>p.partNumber===n)){bar.value=Math.round(st.parts.length/count*100);continue;}const start=(n-1)*partSize,chunk=f.slice(start,Math.min(f.size,n*partSize));label.textContent="Uploading · file "+(index+1)+"/"+total;const etag=await sendPart(st.key,st.uploadId,n,chunk,controller.signal,(loaded,chunkTotal)=>{const complete=st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0);updateProgress(row,label,bar,(complete+loaded)/f.size*100,"Uploading "+sizeText(complete+loaded)+" of "+sizeText(f.size));});st.parts.push({partNumber:n,etag});states[id]=st;setStates(states);bar.value=Math.round(st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0)/f.size*100);}
+      for(let n=1;n<=count;n++){if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");if(st.parts.some(p=>p.partNumber===n)){bar.value=Math.round(st.parts.length/count*100);continue;}const start=(n-1)*partSize,chunk=f.slice(start,Math.min(f.size,n*partSize));label.textContent="Uploading · file "+(index+1)+"/"+total;const etag=await sendPart(st.key,st.uploadId,n,chunk,controller.signal,(loaded,chunkTotal)=>{const complete=st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0);updateProgress(row,label,bar,(complete+loaded)/f.size*100,"Uploading "+sizeText(complete+loaded)+" of "+sizeText(f.size));});st.parts.push({partNumber:n,etag});states[id]=st;setStates(states);bar.value=Math.round(st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0)/f.size*100);taskUpdate(id,"uploading","Uploading parts",bar.value);}
       if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");
       label.textContent="Completing upload…";
       try{await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)}),signal:controller.signal});}
       catch(error){if(error.message.includes("completed upload was removed")){delete states[id];setStates(states);}throw error;}
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
       const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:f.type||mimeOf(f),size_bytes:f.size,last_modified:f.lastModified});
-      if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;row.dataset.active="false";cancel.remove();transferNotice("Upload complete",f.name);return true;
+      if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Upload finished successfully",100);transferNotice("Upload complete",f.name);return true;
     }catch(e){
       if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled. Completed parts are saved; select this same file later to resume.";row.dataset.active="false";cancel.textContent="Cancelled";cancel.disabled=true;}
       else{label.textContent="Paused: "+e.message;row.dataset.active="false";cancel.remove();}
       row.insertAdjacentHTML("beforeend","<small>Completed parts are retained. Reselect this same file to resume.</small>");return false;}
   }
   async function uploadSelection(input){
-    const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;$("mc-queue").innerHTML="";
+    const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
     let done=0,failed=0;for(let i=0;i<selected.length;i++){if(await uploadFile(selected[i],selected[i].webkitRelativePath||selected[i].name,i,selected.length))done++;else failed++;}
-    say("Upload run: "+done+" completed, "+failed+" failed. Reselect failed files to resume.",failed>0);input.value="";await refresh();
+    say("Upload run: "+done+" completed, "+failed+" failed. Reselect failed files to resume.",failed>0);input.value="";await refresh();renderTransfers();
   }
   async function changeFile(id,action){
     const f=files.find(x=>x.id===id);if(!f)return;
@@ -180,7 +185,7 @@
   }
   $("mc-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{if(!db)db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);const r=await db.auth.signInWithPassword({email:$("mc-email").value.trim(),password:$("mc-password").value});if(r.error)throw r.error;user=r.data.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;await refresh();}catch(err){$("mc-login-message").textContent=err.message;}finally{b.disabled=false;}});
   window.addEventListener("beforeunload",e=>{if(document.querySelector('.mc-queue-item[data-active="true"]')){e.preventDefault();e.returnValue="Transfers may stop if you leave this page.";return e.returnValue;}});
-  $("mc-files").addEventListener("change",e=>uploadSelection(e.currentTarget));$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
+  $("mc-files").addEventListener("change",e=>{const resume=e.currentTarget.dataset.resumeId;delete e.currentTarget.dataset.resumeId;if(resume){const f=Array.from(e.currentTarget.files||[]).find(x=>fileId(x)===resume);if(!f){say("Select the exact same original file to resume.",true);e.currentTarget.value="";return;}}uploadSelection(e.currentTarget);});$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
   $("mc-search").addEventListener("input",render);$("mc-type").addEventListener("change",render);
   $("mc-sort").addEventListener("change",render);
   $("mc-list-view").addEventListener("click",()=>{viewMode="list";$("mc-list-view").classList.add("active");$("mc-grid-view").classList.remove("active");render();});

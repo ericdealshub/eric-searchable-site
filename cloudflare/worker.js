@@ -1,4 +1,4 @@
-const MAX_OBJECT_BYTES=4.995*1024**4,DEFAULT_QUOTA=10*1000**3,DEFAULT_PART=32*1024**2;
+const DEFAULT_QUOTA=10*1000**3,DEFAULT_PART=32*1024**2,MAX_OBJECT_BYTES=DEFAULT_PART*10000;
 const cors=origin=>({"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Authorization,Content-Type,X-Upload-Key,X-Upload-Id,X-Part-Number","Access-Control-Max-Age":"86400","Vary":"Origin"});
 const json=(data,status,origin)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8",...cors(origin)}});
 const enc=s=>new TextEncoder().encode(s);
@@ -51,8 +51,12 @@ export default {async fetch(request,env){
   }
   if(request.method==="POST"&&url.pathname==="/api/complete"){
    const b=await request.json();if(!safeKey(b.key,uid)||!b.uploadId||!Array.isArray(b.parts)||!b.parts.length)throw Error("Invalid multipart completion request.");
-   const o=await env.MEDIA_BUCKET.resumeMultipartUpload(b.key,b.uploadId).complete(b.parts.map(p=>({partNumber:Number(p.partNumber),etag:p.etag})));
-   return json({key:b.key,size:o.size,etag:o.etag},200,allowed);
+   let o;
+   try{o=await env.MEDIA_BUCKET.resumeMultipartUpload(b.key,b.uploadId).complete(b.parts.map(p=>({partNumber:Number(p.partNumber),etag:p.etag})));}
+   catch(error){o=await env.MEDIA_BUCKET.head(b.key);if(!o)throw error;}
+   const quota=Number(env.MAX_STORAGE_BYTES||DEFAULT_QUOTA),used=await usage(env.MEDIA_BUCKET,uid);
+   if(used>quota){await env.MEDIA_BUCKET.delete(b.key);return json({error:"Free storage allowance reached. The completed upload was removed to keep storage within the configured limit.",used,quota},413,allowed);}
+   return json({key:b.key,size:o.size,etag:o.etag||null,used,quota},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/abort"){
    const b=await request.json();if(!safeKey(b.key,uid)||!b.uploadId)throw Error("Invalid abort request.");

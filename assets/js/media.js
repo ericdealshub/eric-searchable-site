@@ -297,7 +297,7 @@
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
     selected.forEach(file=>liveFiles.set((($("mc-storage-provider")?.value||"r2")==="supabase"?"supabase|":"")+fileId(file),{file,relative:file.webkitRelativePath||file.name}));
     const provider=$("mc-storage-provider")?.value||"r2";
-    const concurrency=Math.min(provider==="supabase"?3:3,selected.length);let next=0,done=0,failed=0;
+    const concurrency=Math.min(provider==="supabase"?3:2,selected.length);let next=0,done=0,failed=0;
     say("Uploading "+selected.length+" file(s) to "+(provider==="supabase"?"Supabase Storage":"Cloudflare R2")+" with up to "+concurrency+" simultaneous transfers…");
     async function worker(){while(true){const index=next++;if(index>=selected.length)return;const file=selected[index];const ok=provider==="supabase"?await uploadSupabaseFile(file,file.webkitRelativePath||file.name,index,selected.length):await uploadFile(file,file.webkitRelativePath||file.name,index,selected.length);if(ok)done++;else failed++;}}
     await Promise.all(Array.from({length:concurrency},()=>worker()));

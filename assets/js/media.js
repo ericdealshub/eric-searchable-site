@@ -163,7 +163,36 @@
     try{
       if(!st){const init=await api("/api/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({size:f.size,mimeType:f.type||mimeOf(f)})});st={key:init.key,uploadId:init.uploadId,partSize:init.partSize||PART,parts:[]};states[id]=st;setStates(states);}
       const partSize=st.partSize||PART,count=Math.ceil(f.size/partSize);
-      for(let n=1;n<=count;n++){if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");if(st.parts.some(p=>p.partNumber===n)){bar.value=Math.round(st.parts.length/count*100);continue;}const start=(n-1)*partSize,chunk=f.slice(start,Math.min(f.size,n*partSize));label.textContent="Uploading · file "+(index+1)+"/"+total;const etag=await sendPart(st.key,st.uploadId,n,chunk,controller.signal,(loaded,chunkTotal)=>{const complete=st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0);updateProgress(row,label,bar,(complete+loaded)/f.size*100,"Uploading "+sizeText(complete+loaded)+" of "+sizeText(f.size));});st.parts.push({partNumber:n,etag});states[id]=st;setStates(states);bar.value=Math.round(st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0)/f.size*100);taskUpdate(id,"uploading","Uploading parts",bar.value);}
+      // Upload at most two R2 parts at once. This improves throughput without
+      // creating an excessive number of large in-flight requests on phones.
+      let nextPart=1,partFailure=null;
+      const activeBytes=new Map();
+      const completedBytes=()=>st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0);
+      async function partWorker(){
+        while(!partFailure&&!controller.signal.aborted){
+          while(nextPart<=count&&st.parts.some(p=>p.partNumber===nextPart))nextPart++;
+          const n=nextPart++;
+          if(n>count)return;
+          const start=(n-1)*partSize,chunk=f.slice(start,Math.min(f.size,n*partSize));
+          label.textContent="Uploading · file "+(index+1)+"/"+total+" · part "+n+"/"+count;
+          try{
+            const etag=await sendPart(st.key,st.uploadId,n,chunk,controller.signal,(loaded)=>{
+              activeBytes.set(n,loaded);
+              const live=completedBytes()+Array.from(activeBytes.values()).reduce((a,b)=>a+b,0);
+              updateProgress(row,label,bar,live/f.size*100,"Uploading "+sizeText(live)+" of "+sizeText(f.size));
+            });
+            activeBytes.delete(n);
+            st.parts.push({partNumber:n,etag});
+            st.parts.sort((a,b)=>a.partNumber-b.partNumber);
+            states[id]=st;setStates(states);
+            const done=completedBytes();
+            bar.value=Math.round(done/f.size*100);
+            taskUpdate(id,"uploading","Uploading parts",bar.value);
+          }catch(error){activeBytes.delete(n);partFailure=error;return;}
+        }
+      }
+      await Promise.all([partWorker(),partWorker()]);
+      if(partFailure)throw partFailure;
       if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");
       label.textContent="Completing upload…";
       try{await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)}),signal:controller.signal});}
@@ -261,7 +290,7 @@
   async function uploadSelection(input){
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
     const provider=$("mc-storage-provider")?.value||"r2";
-    const concurrency=Math.min(3,selected.length);let next=0,done=0,failed=0;
+    const concurrency=Math.min(provider==="supabase"?3:2,selected.length);let next=0,done=0,failed=0;
     say("Uploading "+selected.length+" file(s) to "+(provider==="supabase"?"Supabase Storage":"Cloudflare R2")+" with up to "+concurrency+" simultaneous transfers…");
     async function worker(){while(true){const index=next++;if(index>=selected.length)return;const file=selected[index];const ok=provider==="supabase"?await uploadSupabaseFile(file,file.webkitRelativePath||file.name,index,selected.length):await uploadFile(file,file.webkitRelativePath||file.name,index,selected.length);if(ok)done++;else failed++;}}
     await Promise.all(Array.from({length:concurrency},()=>worker()));

@@ -50,7 +50,7 @@
   function icon(m){return m.startsWith("audio/")?"♫":m.startsWith("video/")?"▶":m.startsWith("image/")?"▧":"▤";}
   async function getUrl(key){return (await api("/api/download-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key})})).url;}
   async function openFile(f,download){
-    let url=await getUrl(f.object_key);if(download){url+="&download=1";const row=document.createElement("div");row.className="mc-queue-item";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Starting download…</div><progress max='100' value='0'></progress>";$("mc-downloads").hidden=false;$("mc-downloads").appendChild(row);try{await downloadWithProgress(url,f.name,row);}catch(e){row.querySelector(".mc-upload-state").textContent="Download failed: "+e.message;throw e;}return;}
+    let url=await getUrl(f.object_key);if(download){url+="&download=1";const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Starting download…</div><progress max='100' value='0'></progress>";$("mc-downloads").hidden=false;$("mc-downloads").appendChild(row);try{await downloadWithProgress(url,f.name,row);row.dataset.active="false";}catch(e){row.dataset.active="false";row.querySelector(".mc-upload-state").textContent="Download failed: "+e.message;throw e;}return;}
     const p=$("mc-player"),m=f.mime_type||"";
     if(m.startsWith("audio/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><audio controls autoplay src='"+esc(url)+"'></audio>";
     else if(m.startsWith("video/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><video controls autoplay playsinline src='"+esc(url)+"'></video>";
@@ -60,7 +60,7 @@
   }
   function transferNotice(title,body){
     if("Notification" in window && Notification.permission==="granted"){
-      try{new Notification(title,{body,icon:"../favicon.svg"});}catch{}
+      try{new Notification(title,{body,icon:"favicon.svg"});}catch{}
     }
   }
   function updateProgress(row,label,bar,percent,detail){
@@ -120,10 +120,10 @@
       catch(error){if(error.message.includes("completed upload was removed")){delete states[id];setStates(states);}throw error;}
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
       const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:f.type||"application/octet-stream",size_bytes:f.size,last_modified:f.lastModified});
-      if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;cancel.remove();transferNotice("Upload complete",f.name);return true;
+      if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;row.dataset.active="false";cancel.remove();transferNotice("Upload complete",f.name);return true;
     }catch(e){
-      if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled. Completed parts are saved; select this same file later to resume.";cancel.textContent="Cancelled";cancel.disabled=true;}
-      else{label.textContent="Paused: "+e.message;cancel.remove();}
+      if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled. Completed parts are saved; select this same file later to resume.";row.dataset.active="false";cancel.textContent="Cancelled";cancel.disabled=true;}
+      else{label.textContent="Paused: "+e.message;row.dataset.active="false";cancel.remove();}
       row.insertAdjacentHTML("beforeend","<small>Completed parts are retained. Reselect this same file to resume.</small>");return false;}
   }
   async function uploadSelection(input){
@@ -172,7 +172,7 @@
     user=s.data.session.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;await refresh();
   }
   $("mc-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{if(!db)db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);const r=await db.auth.signInWithPassword({email:$("mc-email").value.trim(),password:$("mc-password").value});if(r.error)throw r.error;user=r.data.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;await refresh();}catch(err){$("mc-login-message").textContent=err.message;}finally{b.disabled=false;}});
-  window.addEventListener("beforeunload",e=>{if(document.querySelector("#mc-queue .mc-queue-item:not(.mc-finished)")){e.preventDefault();e.returnValue="Transfers may stop if you leave this page.";return e.returnValue;}});
+  window.addEventListener("beforeunload",e=>{if(document.querySelector('.mc-queue-item[data-active="true"]')){e.preventDefault();e.returnValue="Transfers may stop if you leave this page.";return e.returnValue;}});
   $("mc-files").addEventListener("change",e=>uploadSelection(e.currentTarget));$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
   $("mc-search").addEventListener("input",render);$("mc-type").addEventListener("change",render);$("mc-refresh").addEventListener("click",()=>refresh().catch(e=>say(e.message,true)));
   $("mc-logout").addEventListener("click",async()=>{await db.auth.signOut();location.reload();});

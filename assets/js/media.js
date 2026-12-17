@@ -50,8 +50,7 @@
   function icon(m){return m.startsWith("audio/")?"♫":m.startsWith("video/")?"▶":m.startsWith("image/")?"▧":"▤";}
   async function getUrl(key){return (await api("/api/download-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key})})).url;}
   async function openFile(f,download){
-    let url=await getUrl(f.object_key);if(download)url+="&download=1";
-    if(download){const a=document.createElement("a");a.href=url;a.download=f.name;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();return;}
+    let url=await getUrl(f.object_key);if(download){url+="&download=1";const row=document.createElement("div");row.className="mc-queue-item";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Starting download…</div><progress max='100' value='0'></progress>";$("mc-downloads").hidden=false;$("mc-downloads").appendChild(row);try{await downloadWithProgress(url,f.name,row);}catch(e){row.querySelector(".mc-upload-state").textContent="Download failed: "+e.message;throw e;}return;}
     const p=$("mc-player"),m=f.mime_type||"";
     if(m.startsWith("audio/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><audio controls autoplay src='"+esc(url)+"'></audio>";
     else if(m.startsWith("video/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><video controls autoplay playsinline src='"+esc(url)+"'></video>";
@@ -59,13 +58,53 @@
     else{window.open(url,"_blank","noopener");return;}
     p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"center"});
   }
-  async function sendPart(key,id,n,blob,signal){
+  function transferNotice(title,body){
+    if("Notification" in window && Notification.permission==="granted"){
+      try{new Notification(title,{body,icon:"../favicon.svg"});}catch{}
+    }
+  }
+  function updateProgress(row,label,bar,percent,detail){
+    bar.value=Math.max(0,Math.min(100,percent));
+    label.textContent=detail+" · "+Math.round(bar.value)+"%";
+  }
+  async function sendPart(key,id,n,blob,signal,onProgress){
     let last;
     for(let attempt=1;attempt<=3;attempt++){
       if(signal.aborted)throw new DOMException("Upload cancelled","AbortError");
-      try{const jwt=await accessToken(),r=await fetch(API+"/api/part",{method:"POST",headers:{Authorization:"Bearer "+jwt,"X-Upload-Key":key,"X-Upload-Id":id,"X-Part-Number":String(n)},body:blob,signal}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Part failed");return d.etag;}
-      catch(e){if(signal.aborted||e.name==="AbortError")throw e;last=e;if(attempt<3)await new Promise(ok=>setTimeout(ok,700*attempt));}
+      try{
+        const jwt=await accessToken();
+        return await new Promise((resolve,reject)=>{
+          const xhr=new XMLHttpRequest();
+          xhr.open("POST",API+"/api/part");
+          xhr.setRequestHeader("Authorization","Bearer "+jwt);
+          xhr.setRequestHeader("X-Upload-Key",key);
+          xhr.setRequestHeader("X-Upload-Id",id);
+          xhr.setRequestHeader("X-Part-Number",String(n));
+          xhr.upload.onprogress=e=>onProgress?.(e.loaded,e.lengthComputable?e.total:blob.size);
+          xhr.onload=()=>{let d={};try{d=JSON.parse(xhr.responseText||"{}");}catch{};if(xhr.status<200||xhr.status>=300)reject(Error(d.error||"Part failed"));else resolve(d.etag);};
+          xhr.onerror=()=>reject(Error("Network error while uploading part"));
+          xhr.onabort=()=>reject(new DOMException("Upload cancelled","AbortError"));
+          signal.addEventListener("abort",()=>xhr.abort(),{once:true});
+          xhr.send(blob);
+        });
+      }catch(e){if(signal.aborted||e.name==="AbortError")throw e;last=e;if(attempt<3)await new Promise(ok=>setTimeout(ok,700*attempt));}
     }throw last||Error("Upload part failed");
+  }
+  function downloadWithProgress(url,name,row){
+    return new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();xhr.open("GET",url);xhr.responseType="blob";
+      const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress");
+      xhr.onprogress=e=>{const total=e.lengthComputable?e.total:0;updateProgress(row,label,bar,total?e.loaded/total*100:0,"Downloading "+sizeText(e.loaded)+(total?" of "+sizeText(total):""));};
+      xhr.onload=()=>{
+        if(xhr.status<200||xhr.status>=300){reject(Error("Download failed ("+xhr.status+")"));return;}
+        const blob=xhr.response,objectURL=URL.createObjectURL(blob),a=document.createElement("a");
+        a.href=objectURL;a.download=name||"download";document.body.appendChild(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(objectURL),60000);
+        updateProgress(row,label,bar,100,"Download ready · "+sizeText(blob.size));transferNotice("Download ready",name);resolve();
+      };
+      xhr.onerror=()=>reject(Error("Network error during download"));
+      xhr.send();
+    });
   }
   async function uploadFile(f,relative,index,total){
     const row=document.createElement("div");row.className="mc-queue-item";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Preparing…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Cancel upload</button>";$("mc-queue").appendChild(row);
@@ -74,14 +113,14 @@
     try{
       if(!st){const init=await api("/api/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({size:f.size,mimeType:f.type||"application/octet-stream"})});st={key:init.key,uploadId:init.uploadId,partSize:init.partSize||PART,parts:[]};states[id]=st;setStates(states);}
       const partSize=st.partSize||PART,count=Math.ceil(f.size/partSize);
-      for(let n=1;n<=count;n++){if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");if(st.parts.some(p=>p.partNumber===n))continue;label.textContent="Uploading part "+n+" of "+count+" · file "+(index+1)+"/"+total;const etag=await sendPart(st.key,st.uploadId,n,f.slice((n-1)*partSize,Math.min(f.size,n*partSize)),controller.signal);st.parts.push({partNumber:n,etag});states[id]=st;setStates(states);bar.value=Math.round(st.parts.length/count*100);}
+      for(let n=1;n<=count;n++){if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");if(st.parts.some(p=>p.partNumber===n)){bar.value=Math.round(st.parts.length/count*100);continue;}const start=(n-1)*partSize,chunk=f.slice(start,Math.min(f.size,n*partSize));label.textContent="Uploading · file "+(index+1)+"/"+total;const etag=await sendPart(st.key,st.uploadId,n,chunk,controller.signal,(loaded,chunkTotal)=>{const complete=st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0);updateProgress(row,label,bar,(complete+loaded)/f.size*100,"Uploading "+sizeText(complete+loaded)+" of "+sizeText(f.size));});st.parts.push({partNumber:n,etag});states[id]=st;setStates(states);bar.value=Math.round(st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0)/f.size*100);}
       if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");
       label.textContent="Completing upload…";
       try{await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)}),signal:controller.signal});}
       catch(error){if(error.message.includes("completed upload was removed")){delete states[id];setStates(states);}throw error;}
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
       const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:f.type||"application/octet-stream",size_bytes:f.size,last_modified:f.lastModified});
-      if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;cancel.remove();return true;
+      if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;cancel.remove();transferNotice("Upload complete",f.name);return true;
     }catch(e){
       if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled. Completed parts are saved; select this same file later to resume.";cancel.textContent="Cancelled";cancel.disabled=true;}
       else{label.textContent="Paused: "+e.message;cancel.remove();}
@@ -125,12 +164,15 @@
     await refresh();
   }
   async function init(){
+    const notify=$("mc-enable-notifications");
+    if(notify)notify.addEventListener("click",async()=>{if(!("Notification" in window)){say("This browser does not support notifications.",true);return;}const permission=await Notification.requestPermission();say(permission==="granted"?"Notifications enabled for transfer completion.":"Notifications were not enabled.",permission!=="granted");});
     if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY||!window.supabase)throw Error("Supabase configuration is missing.");
     db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
     const s=await db.auth.getSession();if(!s.data.session)return;
     user=s.data.session.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;await refresh();
   }
   $("mc-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{if(!db)db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);const r=await db.auth.signInWithPassword({email:$("mc-email").value.trim(),password:$("mc-password").value});if(r.error)throw r.error;user=r.data.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;await refresh();}catch(err){$("mc-login-message").textContent=err.message;}finally{b.disabled=false;}});
+  window.addEventListener("beforeunload",e=>{if(document.querySelector("#mc-queue .mc-queue-item:not(.mc-finished)")){e.preventDefault();e.returnValue="Transfers may stop if you leave this page.";return e.returnValue;}});
   $("mc-files").addEventListener("change",e=>uploadSelection(e.currentTarget));$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
   $("mc-search").addEventListener("input",render);$("mc-type").addEventListener("change",render);$("mc-refresh").addEventListener("click",()=>refresh().catch(e=>say(e.message,true)));
   $("mc-logout").addEventListener("click",async()=>{await db.auth.signOut();location.reload();});

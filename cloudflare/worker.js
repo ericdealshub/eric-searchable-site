@@ -13,7 +13,7 @@ export default {async fetch(request,env){
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(allowed)});
  if(url.pathname==="/download"&&request.method==="GET"){
   const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET),key=url.searchParams.get("key")||"";
-  if(!t||!safeKey(key,t.uid))return new Response("Link expired or invalid.",{status:403});
+  if(!t||!safeKey(key,t.uid)||t.key!==key)return new Response("Link expired or invalid.",{status:403});
   const full=await env.MEDIA_BUCKET.head(key);if(!full)return new Response("File not found.",{status:404});
   let range=null,status=200;const rh=request.headers.get("Range");
   if(rh){

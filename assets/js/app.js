@@ -112,7 +112,7 @@
     const projects = entries.filter(x => x.kind === "project");
     const articles = entries.filter(x => x.kind === "article");
     const resources = entries.filter(x => x.kind === "resource");
-    const media = entries.filter(x => x.kind === "media");
+    const media = entries.filter(x => x.kind === "media").sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 
     $("projectGrid").innerHTML = projects.length
       ? projects.slice(0, 3).map(card).join("")

@@ -41,19 +41,20 @@
     const inFolder=f=>!folder||f.folder_path===folder||f.folder_path.startsWith(folder+"/");
     const filtered=files.filter(f=>inFolder(f)&&(f.name+" "+f.folder_path).toLowerCase().includes(q)&&
       (type==="all"||(type==="document"?!/^(audio|video|image)\//.test(mimeOf(f)):mimeOf(f).startsWith(type+"/"))));
+    const sort=$("mc-sort").value;filtered.sort((a,b)=>sort==="size"?Number(b.size_bytes)-Number(a.size_bytes):sort==="newest"?new Date(b.created_at)-new Date(a.created_at):sort==="type"?mimeOf(a).localeCompare(mimeOf(b)):a.name.localeCompare(b.name));
     const direct=filtered.filter(f=>q||(f.folder_path||"")===folder);
     const prefixes=new Set();
     filtered.forEach(f=>{const p=(f.folder_path||"").split("/").filter(Boolean);const start=folder?folder.split("/").length:0;if(p.length>start)prefixes.add(p.slice(0,start+1).join("/"));});
     const dirs=Array.from(prefixes).filter(p=>p!==folder).sort();
     let html="";
     dirs.forEach(p=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">📁</span><div class="mc-file-info"><strong>'+esc(p.split("/").pop())+'</strong><small>Folder</small></div></div><div class="mc-file-actions"><button data-open-folder="'+esc(p)+'">Open</button><button data-rename-folder="'+esc(p)+'">Rename</button><button data-move-folder="'+esc(p)+'">Move</button></div></article>';});
-    direct.forEach(f=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">'+icon(f.mime_type)+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(f.mime_type)+' · '+sizeText(Number(f.size_bytes))+(f.folder_path?' · '+esc(f.folder_path):'')+(f.is_published?' · PUBLIC ON HOMEPAGE':'')+'</small></div></div><div class="mc-file-actions"><button data-open-file="'+f.id+'">Open</button><button data-download="'+f.id+'">Download</button><button data-publish="'+f.id+'">'+(f.is_published?'Unpublish':'Publish to homepage')+'</button><button data-rename="'+f.id+'">Rename</button><button data-move="'+f.id+'">Move</button><button class="danger" data-delete="'+f.id+'">Delete</button></div></article>';});
-    $("mc-files-list").innerHTML=html||'<p class="mc-empty">No files or folders found here.</p>';
+    direct.forEach(f=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">'+icon(mimeOf(f))+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(mimeOf(f))+' · '+sizeText(Number(f.size_bytes))+(f.folder_path?' · '+esc(f.folder_path):'')+(f.is_published?' · PUBLIC ON HOMEPAGE':'')+'</small></div></div><div class="mc-file-actions"><button data-open-file="'+f.id+'">Open</button><button data-download="'+f.id+'">Download</button><button data-publish="'+f.id+'">'+(f.is_published?'Unpublish':'Publish to homepage')+'</button><button data-rename="'+f.id+'">Rename</button><button data-move="'+f.id+'">Move</button><button class="danger" data-delete="'+f.id+'">Delete</button></div></article>';});
+    const list=$("mc-files-list");list.classList.toggle("mc-grid-mode",viewMode==="grid");list.innerHTML=html||'<p class="mc-empty">No files or folders found here.</p>';$("mc-item-count").textContent=direct.length+" items";
     let crumbs='<button data-crumb="">Home</button>';
     if(folder){const p=folder.split("/");p.forEach((x,i)=>{crumbs+=' / <button data-crumb="'+esc(p.slice(0,i+1).join("/"))+'">'+esc(x)+'</button>';});}
     $("mc-breadcrumbs").innerHTML=crumbs;
   }
-  function icon(m){return m.startsWith("audio/")?"♫":m.startsWith("video/")?"▶":m.startsWith("image/")?"▧":"▤";}
+  function icon(m){return m.startsWith("audio/")?"♫":m.startsWith("video/")?"▶":m.startsWith("image/")?"▧":m==="application/pdf"?"PDF":"▤";}
   async function getUrl(key){return (await api("/api/download-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key})})).url;}
   async function openFile(f,download){
     let url=await getUrl(f.object_key);if(download){url+="&download=1";const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Starting download…</div><progress max='100' value='0'></progress>";$("mc-downloads").hidden=false;$("mc-downloads").appendChild(row);try{await downloadWithProgress(url,f.name,row);row.dataset.active="false";}catch(e){row.dataset.active="false";row.querySelector(".mc-upload-state").textContent="Download failed: "+e.message;throw e;}return;}
@@ -117,7 +118,7 @@
     const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),states=getStates(),id=fileId(f);let st=states[id];
     cancel.addEventListener("click",()=>{cancel.disabled=true;cancel.textContent="Cancelling…";controller.abort();});
     try{
-      if(!st){const init=await api("/api/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({size:f.size,mimeType:f.type||"application/octet-stream"})});st={key:init.key,uploadId:init.uploadId,partSize:init.partSize||PART,parts:[]};states[id]=st;setStates(states);}
+      if(!st){const init=await api("/api/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({size:f.size,mimeType:f.type||mimeOf(f)})});st={key:init.key,uploadId:init.uploadId,partSize:init.partSize||PART,parts:[]};states[id]=st;setStates(states);}
       const partSize=st.partSize||PART,count=Math.ceil(f.size/partSize);
       for(let n=1;n<=count;n++){if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");if(st.parts.some(p=>p.partNumber===n)){bar.value=Math.round(st.parts.length/count*100);continue;}const start=(n-1)*partSize,chunk=f.slice(start,Math.min(f.size,n*partSize));label.textContent="Uploading · file "+(index+1)+"/"+total;const etag=await sendPart(st.key,st.uploadId,n,chunk,controller.signal,(loaded,chunkTotal)=>{const complete=st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0);updateProgress(row,label,bar,(complete+loaded)/f.size*100,"Uploading "+sizeText(complete+loaded)+" of "+sizeText(f.size));});st.parts.push({partNumber:n,etag});states[id]=st;setStates(states);bar.value=Math.round(st.parts.reduce((sum,p)=>sum+Math.min(partSize,Math.max(0,f.size-(p.partNumber-1)*partSize)),0)/f.size*100);}
       if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");
@@ -125,7 +126,7 @@
       try{await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)}),signal:controller.signal});}
       catch(error){if(error.message.includes("completed upload was removed")){delete states[id];setStates(states);}throw error;}
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
-      const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:f.type||"application/octet-stream",size_bytes:f.size,last_modified:f.lastModified});
+      const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:f.type||mimeOf(f),size_bytes:f.size,last_modified:f.lastModified});
       if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;row.dataset.active="false";cancel.remove();transferNotice("Upload complete",f.name);return true;
     }catch(e){
       if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled. Completed parts are saved; select this same file later to resume.";row.dataset.active="false";cancel.textContent="Cancelled";cancel.disabled=true;}
@@ -181,6 +182,10 @@
   window.addEventListener("beforeunload",e=>{if(document.querySelector('.mc-queue-item[data-active="true"]')){e.preventDefault();e.returnValue="Transfers may stop if you leave this page.";return e.returnValue;}});
   $("mc-files").addEventListener("change",e=>uploadSelection(e.currentTarget));$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
   $("mc-search").addEventListener("input",render);$("mc-type").addEventListener("change",render);
+  $("mc-sort").addEventListener("change",render);
+  $("mc-list-view").addEventListener("click",()=>{viewMode="list";$("mc-list-view").classList.add("active");$("mc-grid-view").classList.remove("active");render();});
+  $("mc-grid-view").addEventListener("click",()=>{viewMode="grid";$("mc-grid-view").classList.add("active");$("mc-list-view").classList.remove("active");render();});
+  document.querySelector(".mc-sidebar").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;category=b.dataset.category;folder="";document.querySelectorAll(".mc-side-link").forEach(x=>x.classList.toggle("active",x===b));render();});
   $("mc-sort").addEventListener("change",render);
   $("mc-list-view").addEventListener("click",()=>{viewMode="list";$("mc-list-view").classList.add("active");$("mc-grid-view").classList.remove("active");render();});
   $("mc-grid-view").addEventListener("click",()=>{viewMode="grid";$("mc-grid-view").classList.add("active");$("mc-list-view").classList.remove("active");render();});

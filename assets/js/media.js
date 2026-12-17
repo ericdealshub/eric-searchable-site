@@ -11,7 +11,14 @@
   const getTasks = () => {try{return JSON.parse(localStorage.getItem(TASKS)||"{}");}catch{return {};}};
   function saveTask(id,patch){const all=getTasks();all[id]={...(all[id]||{}),...patch,id,updatedAt:Date.now()};localStorage.setItem(TASKS,JSON.stringify(all));renderTransfers();}
   function recoverTransferTasks(){const tasks=getTasks(),parts=getStates();Object.keys(parts).forEach(id=>{if(!tasks[id]){const bits=id.split("|");tasks[id]={id,name:bits[0]||"Previously started upload",size:Number(bits[1])||0,lastModified:Number(bits[2])||0,status:"paused",message:"Previous upload found. Select the original file to resume.",progress:0,updatedAt:Date.now()};}});Object.values(tasks).forEach(t=>{if(t.status==="uploading"){t.status="paused";t.message="The page was refreshed or closed. Select the original file to resume.";t.updatedAt=Date.now();}});localStorage.setItem(TASKS,JSON.stringify(tasks));}
-  function renderTransfers(){const host=$("mc-transfer-list");if(!host)return;const all=Object.values(getTasks()).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));host.innerHTML=all.length?all.map(t=>{const resume=["paused","cancelled","queued"].includes(t.status);return '<article class="mc-transfer-card"><div class="mc-transfer-card-top"><div><strong>'+esc(t.name)+'</strong><small class="mc-transfer-meta">'+sizeText(Number(t.size)||0)+'</small></div><span class="mc-transfer-status">'+esc(t.status)+'</span></div><progress max="100" value="'+(Number(t.progress)||0)+'"></progress><div class="mc-transfer-status">'+esc(t.message||"") +'</div><div class="mc-transfer-actions">'+(resume?'<button type="button" data-resume-task="'+esc(t.id)+'">Resume / reselect file</button>':"")+(t.status==="completed"?'<button type="button" data-remove-task="'+esc(t.id)+'">Remove</button>':"")+(!["completed","uploading"].includes(t.status)?'<button type="button" class="mc-remove-task" data-remove-task="'+esc(t.id)+'">Remove task</button>':"")+'</div></article>';}).join(""):'<p class="mc-empty">No saved upload tasks yet.</p>';}
+  function renderTransfers(){
+    const host=$("mc-transfer-list");if(!host)return;
+    const all=Object.values(getTasks()).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+    host.innerHTML=all.length?all.map(t=>{
+      const resume=["paused","cancelled","queued"].includes(t.status),finished=t.status==="completed";
+      return '<article class="mc-transfer-card '+(finished?"is-complete":"")+'"><div class="mc-transfer-card-top"><div><strong>'+esc(t.name)+'</strong><small class="mc-transfer-meta">'+sizeText(Number(t.size)||0)+'</small></div><span class="mc-transfer-status">'+(finished?"✓ Complete":esc(t.status))+'</span></div>'+(finished?"":'<progress max="100" value="'+(Number(t.progress)||0)+'"></progress>')+'<div class="mc-transfer-status">'+esc(t.message||"")+'</div><div class="mc-transfer-actions">'+(resume?'<button type="button" data-resume-task="'+esc(t.id)+'">Resume / reselect file</button>':"")+(finished?'<button type="button" data-remove-task="'+esc(t.id)+'">Remove from history</button>':"")+(!["completed","uploading"].includes(t.status)?'<button type="button" class="mc-remove-task" data-remove-task="'+esc(t.id)+'">Remove task</button>':"")+'</div></article>';
+    }).join(""):'<p class="mc-empty">No saved upload tasks yet.</p>';
+  }
   function taskUpdate(id,status,message,progress){saveTask(id,{status,message,progress:progress??(getTasks()[id]?.progress||0)});}
   const fileId = f => [f.name,f.size,f.lastModified].join("|");
   function createClient(){if(db)return db;db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:"sb-uftqzgbcpqjeyphpvjed-auth-token"}});db.auth.onAuthStateChange(event=>{if(event==="SIGNED_OUT"){user=null;$("mc-app").hidden=true;$("mc-login").hidden=false;}});return db;}
@@ -134,7 +141,7 @@
       catch(error){if(error.message.includes("completed upload was removed")){delete states[id];setStates(states);}throw error;}
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
       const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:mimeOf(f),size_bytes:f.size,last_modified:f.lastModified});
-      delete states[id];setStates(states);if(saved.error){await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key})}).catch(()=>{});throw saved.error;}label.textContent="Uploaded successfully";bar.value=100;row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Upload finished successfully",100);transferNotice("Upload complete",f.name);return true;
+      delete states[id];setStates(states);if(saved.error){await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key})}).catch(()=>{});throw saved.error;}label.textContent="✓ Complete — uploaded successfully";bar.value=100;bar.hidden=true;row.classList.add("mc-queue-complete");row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Upload finished successfully",100);transferNotice("Upload complete",f.name);return true;
     }catch(e){
       if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled. Completed parts are saved; select this same file later to resume.";row.dataset.active="false";cancel.textContent="Cancelled";cancel.disabled=true;}
       else{label.textContent="Paused: "+e.message;row.dataset.active="false";cancel.remove();taskUpdate(id,"paused","Paused: "+e.message,bar.value);}
@@ -208,6 +215,21 @@
       delete all[id];localStorage.setItem(TASKS,JSON.stringify(all));renderTransfers();return;
     }
     const picker=$("mc-files");picker.dataset.resumeId=id;picker.click();
+  });
+  $("mc-clear-unfinished").addEventListener("click",async()=>{
+    const all=getTasks(),states=getStates(),ids=Object.keys(all).filter(id=>all[id].status!=="completed"&&all[id].status!=="uploading");
+    if(!ids.length){say("There are no unfinished transfers to clear.");return;}
+    if(!confirm("Clear "+ids.length+" unfinished transfer(s)? Completed files and homepage publications will not be touched. Saved multipart upload parts for these tasks will be aborted."))return;
+    const button=$("mc-clear-unfinished");button.disabled=true;let cleared=0,failed=0;
+    try{
+      for(const id of ids){
+        const st=states[id];
+        if(st&&st.key&&st.uploadId){try{await api("/api/abort",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId})});}catch(err){failed++;continue;}}
+        delete states[id];delete all[id];cleared++;
+      }
+      setStates(states);localStorage.setItem(TASKS,JSON.stringify(all));renderTransfers();
+      say("Cleared "+cleared+" unfinished transfer(s)."+(failed?" "+failed+" could not be aborted and were kept for safety.":""));
+    }finally{button.disabled=false;}
   });
   $("mc-clear-finished").addEventListener("click",()=>{
     const all=getTasks();Object.keys(all).forEach(id=>{if(all[id].status==="completed")delete all[id];});

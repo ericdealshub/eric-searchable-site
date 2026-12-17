@@ -420,3 +420,20 @@ button,input,textarea,select{font:inherit}
   }
 }
 
+
+
+/* ADMIN UPLOAD AND STORAGE MANAGEMENT */
+.admin-transfer-panel,.admin-asset-panel{margin-top:18px;padding:16px;border:1px solid #dfe5f0;border-radius:13px;background:#fff}
+.admin-transfer-controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.admin-transfer-list,.admin-asset-list{display:grid;gap:8px;margin-top:12px}
+.admin-transfer-row,.admin-asset-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;padding:11px;border:1px solid #edf0f4;border-radius:10px;background:#fbfcff}
+.admin-transfer-row>div:first-child,.admin-asset-row>div:first-child{display:grid;min-width:0;gap:4px}
+.admin-transfer-row b,.admin-asset-row b{font-size:12px;overflow-wrap:anywhere}
+.admin-transfer-row small,.admin-asset-row small{font-size:10px;color:#7a8495;overflow-wrap:anywhere}
+.admin-transfer-status{font:10px 'DM Mono',monospace;color:#5865d8;text-transform:capitalize}
+.admin-transfer-actions{grid-column:1/-1;display:flex;gap:7px;flex-wrap:wrap}
+.admin-transfer-actions button,.admin-asset-row button{border:1px solid #dce1ea;background:white;border-radius:7px;padding:7px 9px;font-size:10px;cursor:pointer}
+.admin-asset-row .danger{color:#bd3434}
+.admin-asset-panel>input{width:100%;padding:11px 12px;border:1px solid #d7dce6;border-radius:9px;margin:4px 0}
+@media(min-width:701px){.admin-transfer-row,.admin-asset-row{grid-template-columns:minmax(0,1fr) auto auto}.admin-transfer-actions{grid-column:auto}}
+@media(max-width:700px){.admin-transfer-controls{display:grid;grid-template-columns:1fr 1fr}.admin-transfer-controls button{width:100%;font-size:11px;padding:10px 7px}}

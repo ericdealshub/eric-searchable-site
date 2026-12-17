@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -13,7 +14,6 @@
   <meta name="author" content="Eric Kakooza">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://ericdealshub.github.io/eric-searchable-site/">
-  <meta name="theme-color" content="#101828">
   <link rel="stylesheet" href="assets/css/style.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
@@ -21,10 +21,19 @@
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="#home"><span class="brand-mark">E</span><span>Eric's <b>Web Hub</b><small>BUILD • LEARN • SHARE</small></span></a>
+    <a class="brand" href="#home">
+      <span class="brand-mark">E</span>
+      <span>Eric's <b>Web Hub</b><small>BUILD • LEARN • SHARE</small></span>
+    </a>
     <button class="menu-toggle" id="menuToggle" aria-label="Open navigation">☰</button>
     <nav class="main-nav" id="mainNav">
-      <a href="#home">Home</a><a href="#projects">Projects</a><a href="#articles">Articles</a><a href="#resources">Resources</a><a href="#media">Media</a><a href="#about">About</a><a href="#contact">Contact</a>
+      <a href="#home">Home</a>
+      <a href="#projects">Projects</a>
+      <a href="#articles">Articles</a>
+      <a href="#resources">Resources</a>
+      <a href="#media">Media</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
       <a class="nav-admin" href="admin.html">Admin login ↗</a>
     </nav>
   </header>
@@ -35,10 +44,23 @@
         <p class="eyebrow"><span class="pulse"></span> A PERSONAL DIGITAL SPACE FROM UGANDA</p>
         <h1>Ideas become<br><span class="gradient-text">things that work.</span></h1>
         <p class="hero-copy">Welcome to Eric's Web Hub — a place to explore my projects, follow what I'm learning, read practical guides and access useful digital resources.</p>
-        <div class="hero-actions"><a class="btn btn-primary" href="#projects">Explore my work <span>→</span></a><a class="btn btn-ghost" href="#about">About the hub</a></div>
-        <div class="hero-stats"><div><strong>Projects</strong><span>Things I'm building</span></div><div><strong>Knowledge</strong><span>What I'm learning</span></div><div><strong>Resources</strong><span>Things worth sharing</span></div></div>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#projects">Explore my work <span>→</span></a>
+          <a class="btn btn-ghost" href="#about">About the hub</a>
+        </div>
+        <div class="hero-stats">
+          <div><strong>Projects</strong><span>Things I'm building</span></div>
+          <div><strong>Knowledge</strong><span>What I'm learning</span></div>
+          <div><strong>Resources</strong><span>Things worth sharing</span></div>
+        </div>
       </div>
-      <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="code-window"><div class="window-bar"><i></i><i></i><i></i><span>erics-web-hub.js</span></div><pre><span class="code-purple">const</span> <span class="code-blue">hub</span> = {
+
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-one"></div>
+        <div class="orbit orbit-two"></div>
+        <div class="code-window">
+          <div class="window-bar"><i></i><i></i><i></i><span>erics-web-hub.js</span></div>
+          <pre><span class="code-purple">const</span> <span class="code-blue">hub</span> = {
   creator: <span class="code-green">"Eric"</span>,
   location: <span class="code-green">"Uganda"</span>,
   interests: [
@@ -47,45 +69,133 @@
     <span class="code-green">"Learning"</span>
   ],
   mission: <span class="code-green">"Build & share"</span>
-};</pre><div class="code-status"><span></span> Ready to create</div></div><div class="floating-chip chip-top">✦ Curious mind</div><div class="floating-chip chip-bottom">⌘ Always building</div></div>
+};</pre>
+          <div class="code-status"><span></span> Ready to create</div>
+        </div>
+        <div class="floating-chip chip-top">✦ Curious mind</div>
+        <div class="floating-chip chip-bottom">⌘ Always building</div>
+      </div>
     </section>
 
-    <section class="intro-strip"><span>WEB DEVELOPMENT</span><i>✳</i><span>TECHNOLOGY</span><i>✳</i><span>PROJECTS</span><i>✳</i><span>LEARNING RESOURCES</span></section>
+    <section class="intro-strip">
+      <span>WEB DEVELOPMENT</span><i>✳</i>
+      <span>TECHNOLOGY</span><i>✳</i>
+      <span>PROJECTS</span><i>✳</i>
+      <span>LEARNING RESOURCES</span>
+    </section>
 
     <section class="section" id="projects">
-      <div class="section-heading"><div><p class="eyebrow">WHAT I'M BUILDING</p><h2>Featured projects<span class="dot">.</span></h2><p class="section-copy">Experiments, websites and practical ideas brought to life.</p></div><a class="text-link" href="#all-content" data-filter-link="project">Browse projects ↗</a></div>
-      <div class="content-grid" id="projectGrid"><div class="empty-state">Projects published here will appear soon.</div></div>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">WHAT I'M BUILDING</p>
+          <h2>Featured projects<span class="dot">.</span></h2>
+          <p class="section-copy">Experiments, websites and practical ideas brought to life.</p>
+        </div>
+        <a class="text-link" href="#all-content" data-filter-link="project">Browse projects ↗</a>
+      </div>
+      <div class="content-grid" id="projectGrid">
+        <div class="empty-state">Projects published here will appear soon.</div>
+      </div>
     </section>
 
     <section class="section section-soft" id="articles">
-      <div class="section-heading"><div><p class="eyebrow">NOTES FROM THE JOURNEY</p><h2>Articles & tutorials<span class="dot">.</span></h2><p class="section-copy">Ideas, lessons and useful things I've learned along the way.</p></div><a class="text-link" href="#all-content" data-filter-link="article">All articles ↗</a></div>
-      <div class="content-grid article-grid" id="articleGrid"><div class="empty-state">Articles and tutorials will appear here.</div></div>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">NOTES FROM THE JOURNEY</p>
+          <h2>Articles & tutorials<span class="dot">.</span></h2>
+          <p class="section-copy">Ideas, lessons and useful things I've learned along the way.</p>
+        </div>
+        <a class="text-link" href="#all-content" data-filter-link="article">All articles ↗</a>
+      </div>
+      <div class="content-grid article-grid" id="articleGrid">
+        <div class="empty-state">Articles and tutorials will appear here.</div>
+      </div>
     </section>
 
     <section class="section" id="resources">
-      <div class="section-heading"><div><p class="eyebrow">USEFUL AND SHAREABLE</p><h2>Resources library<span class="dot">.</span></h2><p class="section-copy">Downloadable documents, templates, guides and other useful files.</p></div><a class="text-link" href="#all-content" data-filter-link="resource">Explore resources ↗</a></div>
-      <div class="resource-list" id="resourceList"><div class="empty-state">Shared resources will appear here.</div></div>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">USEFUL AND SHAREABLE</p>
+          <h2>Resources library<span class="dot">.</span></h2>
+          <p class="section-copy">Downloadable documents, templates, guides and other useful files.</p>
+        </div>
+        <a class="text-link" href="#all-content" data-filter-link="resource">Explore resources ↗</a>
+      </div>
+      <div class="resource-list" id="resourceList">
+        <div class="empty-state">Shared resources will appear here.</div>
+      </div>
     </section>
 
     <section class="section section-soft" id="media">
-      <div class="section-heading"><div><p class="eyebrow">THE MEDIA LIBRARY</p><h2>Photos, videos & audio<span class="dot">.</span></h2><p class="section-copy">A collection of media I've chosen to share publicly.</p></div><a class="text-link" href="#all-content" data-filter-link="media">View media ↗</a></div>
-      <div class="media-grid" id="mediaGrid"><div class="empty-state">Photos, videos and audio will appear here.</div></div>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">THE MEDIA LIBRARY</p>
+          <h2>Photos, videos & audio<span class="dot">.</span></h2>
+          <p class="section-copy">A collection of media I've chosen to share publicly.</p>
+        </div>
+        <a class="text-link" href="#all-content" data-filter-link="media">View media ↗</a>
+      </div>
+      <div class="media-grid" id="mediaGrid">
+        <div class="empty-state">Photos, videos and audio will appear here.</div>
+      </div>
     </section>
 
     <section class="section all-content-section" id="all-content">
-      <div class="section-heading"><div><p class="eyebrow">THE WHOLE LIBRARY</p><h2>Explore everything<span class="dot">.</span></h2><p class="section-copy">Search and filter all published content.</p></div></div>
-      <div class="library-tools"><input id="searchInput" type="search" placeholder="Search projects, articles, files..." aria-label="Search content"><div class="filter-chips" id="filterChips"><button class="chip active" data-filter="all">All</button><button class="chip" data-filter="project">Projects</button><button class="chip" data-filter="article">Articles</button><button class="chip" data-filter="resource">Resources</button><button class="chip" data-filter="media">Media</button></div></div>
-      <div class="content-grid" id="allGrid"><div class="empty-state">Your public library will appear here.</div></div>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">THE WHOLE LIBRARY</p>
+          <h2>Explore everything<span class="dot">.</span></h2>
+          <p class="section-copy">Search and filter all published content.</p>
+        </div>
+      </div>
+      <div class="library-tools">
+        <input id="searchInput" type="search" placeholder="Search projects, articles, files..." aria-label="Search content">
+        <div class="filter-chips" id="filterChips">
+          <button class="chip active" data-filter="all">All</button>
+          <button class="chip" data-filter="project">Projects</button>
+          <button class="chip" data-filter="article">Articles</button>
+          <button class="chip" data-filter="resource">Resources</button>
+          <button class="chip" data-filter="media">Media</button>
+        </div>
+      </div>
+      <div class="content-grid" id="allGrid">
+        <div class="empty-state">Your public library will appear here.</div>
+      </div>
     </section>
 
     <section class="about-section" id="about">
       <div class="about-inner profile-layout">
-        <div class="profile-photo-wrap"><img id="profilePhoto" class="profile-photo" src="assets/images/profile-placeholder.svg" alt="Eric's profile photo"><span class="profile-photo-caption">ERIC KAKOOZA</span></div>
+
+        <div class="profile-photo-wrap">
+          <button
+            type="button"
+            class="profile-photo-trigger"
+            id="profilePhotoOpen"
+            aria-label="View full profile photo"
+          >
+            <img
+              id="profilePhoto"
+              class="profile-photo"
+              src="assets/images/profile-placeholder.svg"
+              alt="Eric's profile photo"
+            >
+            <span class="profile-photo-zoom" aria-hidden="true">↗</span>
+          </button>
+          <span class="profile-photo-caption">ERIC KAKOOZA</span>
+          <span class="profile-photo-hint">Tap photo to enlarge</span>
+        </div>
+
         <div class="about-copy">
           <p class="eyebrow">A LITTLE ABOUT ME</p>
           <h2 id="profileName">Learning in public.<br><span class="gradient-text">Building with purpose.</span></h2>
           <p id="profileBio">I'm Eric Kakooza, a student in Uganda interested in web development, programming and technology. This hub is where I document what I create, share useful knowledge and make selected resources available to others.</p>
-          <div class="qualifications-block"><p class="eyebrow">QUALIFICATIONS & CERTIFICATES</p><div id="qualificationList" class="qualification-list"><p class="qualification-placeholder">My qualifications and certificates will be added here.</p></div></div>
+
+          <div class="qualifications-block">
+            <p class="eyebrow">QUALIFICATIONS & CERTIFICATES</p>
+            <div id="qualificationList" class="qualification-list">
+              <p class="qualification-placeholder">My qualifications and certificates will be added here.</p>
+            </div>
+          </div>
           <a class="text-link" href="mailto:erickakooza2007@gmail.com">Get in touch ↗</a>
         </div>
       </div>
@@ -93,21 +203,73 @@
 
     <section class="contact-section" id="contact">
       <div class="contact-inner">
-        <div><p class="eyebrow">LET'S CONNECT</p><h2>Have a question<br>or a project in mind<span class="dot">?</span></h2><p class="contact-copy">Reach me directly or follow my work on social media.</p></div>
+        <div>
+          <p class="eyebrow">LET'S CONNECT</p>
+          <h2>Have a question<br>or a project in mind<span class="dot">?</span></h2>
+          <p class="contact-copy">Reach me directly or follow my work on social media.</p>
+        </div>
         <div class="contact-links">
-          <a class="contact-card" href="tel:0752532359"><span class="contact-icon">☎</span><span><b>Call me</b><small>0752532359</small></span><strong>↗</strong></a>
-          <a class="contact-card" href="https://wa.me/256752532359" target="_blank" rel="noopener"><span class="contact-icon">◉</span><span><b>WhatsApp</b><small>Chat with me</small></span><strong>↗</strong></a>
-          <a class="contact-card" href="https://www.tiktok.com/@erickakooza" target="_blank" rel="noopener"><span class="contact-icon">♪</span><span><b>TikTok</b><small>@erickakooza</small></span><strong>↗</strong></a>
-          <a class="contact-card" href="https://www.youtube.com/@eric_deals_hub_ug" target="_blank" rel="noopener"><span class="contact-icon">▶</span><span><b>YouTube</b><small>@eric_deals_hub_ug</small></span><strong>↗</strong></a>
+          <a class="contact-card" href="tel:0752532359">
+            <span class="contact-icon">☎</span>
+            <span><b>Call me</b><small>0752532359</small></span>
+            <strong>↗</strong>
+          </a>
+          <a class="contact-card" href="https://wa.me/256752532359" target="_blank" rel="noopener">
+            <span class="contact-icon">◉</span>
+            <span><b>WhatsApp</b><small>Chat with me</small></span>
+            <strong>↗</strong>
+          </a>
+          <a class="contact-card" href="https://www.tiktok.com/@erickakooza" target="_blank" rel="noopener">
+            <span class="contact-icon">♪</span>
+            <span><b>TikTok</b><small>@erickakooza</small></span>
+            <strong>↗</strong>
+          </a>
+          <a class="contact-card" href="https://www.youtube.com/@eric_deals_hub_ug" target="_blank" rel="noopener">
+            <span class="contact-icon">▶</span>
+            <span><b>YouTube</b><small>@eric_deals_hub_ug</small></span>
+            <strong>↗</strong>
+          </a>
         </div>
       </div>
     </section>
-
   </main>
 
-  <footer class="footer"><div class="footer-inner"><a class="brand footer-brand" href="#home"><span class="brand-mark">E</span><span>Eric's <b>Web Hub</b><small>BUILD • LEARN • SHARE</small></span></a><p>Built with curiosity in Uganda.</p><div><a href="tel:0752532359">Call</a><a href="https://wa.me/256752532359" target="_blank" rel="noopener">WhatsApp</a><a href="https://www.tiktok.com/@erickakooza" target="_blank" rel="noopener">TikTok</a><a href="https://www.youtube.com/@eric_deals_hub_ug" target="_blank" rel="noopener">YouTube</a><a href="admin.html">Admin</a></div></div><p class="copyright">© <span id="year"></span> Eric's Web Hub. All rights reserved.</p></footer>
+  <footer class="footer">
+    <div class="footer-inner">
+      <a class="brand footer-brand" href="#home">
+        <span class="brand-mark">E</span>
+        <span>Eric's <b>Web Hub</b><small>BUILD • LEARN • SHARE</small></span>
+      </a>
+      <p>Built with curiosity in Uganda.</p>
+      <div>
+        <a href="tel:0752532359">Call</a>
+        <a href="https://wa.me/256752532359" target="_blank" rel="noopener">WhatsApp</a>
+        <a href="https://www.tiktok.com/@erickakooza" target="_blank" rel="noopener">TikTok</a>
+        <a href="https://www.youtube.com/@eric_deals_hub_ug" target="_blank" rel="noopener">YouTube</a>
+        <a href="admin.html">Admin</a>
+      </div>
+    </div>
+    <p class="copyright">© <span id="year"></span> Eric's Web Hub. All rights reserved.</p>
+  </footer>
 
-  <dialog id="contentDialog" class="content-dialog"><button class="dialog-close" id="dialogClose" aria-label="Close">×</button><div id="dialogBody"></div></dialog>
+  <dialog id="contentDialog" class="content-dialog">
+    <button class="dialog-close" id="dialogClose" aria-label="Close">×</button>
+    <div id="dialogBody"></div>
+  </dialog>
+
+  <!-- Full-size profile photo viewer -->
+  <dialog id="profilePhotoDialog" class="profile-photo-dialog" aria-label="Full-size profile photo">
+    <button
+      type="button"
+      class="profile-photo-dialog-close"
+      id="profilePhotoClose"
+      aria-label="Close photo"
+    >×</button>
+    <img id="profilePhotoLarge" src="" alt="Eric Kakooza - full profile photo">
+    <p>ERIC KAKOOZA</p>
+  </dialog>
+
   <div id="toast" class="toast" role="status"></div>
 </body>
 </html>
+

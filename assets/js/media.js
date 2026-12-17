@@ -185,9 +185,9 @@
       if(f.size>50*1024*1024)throw Error("Supabase Storage is currently limited to 50 MB per file here. Use Cloudflare R2 for larger files.");
       const parts=(relative||f.name).split("/").filter(Boolean),safe=parts.map(x=>x.replace(/[\\\\]/g,"_"));
       objectPath=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"/"+safe.join("/");
-      label.textContent="Uploading to Supabase · file "+(index+1)+"/"+total;bar.value=8;
-      const uploaded=await db.storage.from(SUPABASE_BUCKET).upload(objectPath,f,{cacheControl:"3600",upsert:false,contentType:mimeOf(f)});
-      if(uploaded.error)throw uploaded.error;
+      label.textContent="Uploading to Supabase · file "+(index+1)+"/"+total;bar.value=0;
+      const jwt=await accessToken();
+      await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest(),encodedPath=objectPath.split("/").map(encodeURIComponent).join("/");xhr.open("POST",cfg.SUPABASE_URL+"/storage/v1/object/"+SUPABASE_BUCKET+"/"+encodedPath);xhr.setRequestHeader("apikey",cfg.SUPABASE_ANON_KEY);xhr.setRequestHeader("Authorization","Bearer "+jwt);xhr.setRequestHeader("Content-Type",mimeOf(f));xhr.setRequestHeader("x-upsert","false");xhr.upload.onprogress=e=>{if(e.lengthComputable){bar.value=Math.round(e.loaded/e.total*80);label.textContent="Uploading to Supabase · "+sizeText(e.loaded)+" of "+sizeText(e.total)+" · file "+(index+1)+"/"+total;taskUpdate(id,"uploading","Uploading to Supabase",bar.value);}};xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText||"{}");}catch{}if(xhr.status<200||xhr.status>=300)reject(Error(data.message||data.error||"Supabase upload failed ("+xhr.status+")"));else resolve(data);};xhr.onerror=()=>reject(Error("Network error during Supabase upload"));xhr.send(f);});
       bar.value=85;label.textContent="Saving file details…";
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
       const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:objectPath,storage_provider:"supabase",mime_type:mimeOf(f),size_bytes:f.size,last_modified:f.lastModified,is_published:false,public_title:null,public_description:null});

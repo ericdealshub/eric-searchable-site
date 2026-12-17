@@ -55,7 +55,7 @@
           <div class="folder-upload-panel">
             <div class="card-heading"><div><p class="eyebrow">BULK UPLOAD</p><h2>Upload a complete folder</h2></div><span class="folder-symbol">▤</span></div>
             <p class="muted">Choose a folder from your device. Its files and subfolder structure will be uploaded together. Each file will become a separate library item.</p>
-            <label class="folder-picker">Select folder<input id="folderInput" type="file" webkitdirectory directory multiple></label>
+            <label class="folder-picker">Select folder<input id="folderInput" type="file" webkitdirectory directory multiple><input id="retryFileInput" type="file" hidden></label>
             <div id="folderSelection" class="file-preview" hidden></div>
             <label class="publish-toggle"><input id="folderPublished" type="checkbox" checked><span><b>Publish uploaded files</b><small>Turn off to upload them as private drafts.</small></span></label>
             <button class="btn btn-primary" id="uploadFolderBtn" type="button" disabled>Upload folder contents →</button>

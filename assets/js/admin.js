@@ -282,8 +282,8 @@
   function setQueueMessage(text,bad=false){msg("folderProgressText",text,bad);}
   async function createFolderEntry(file,folderName,relative,publish,existingUrl=null) {
     const parts=relative.split("/");
-    const baseName=file.name.replace(/\\.[^.]+$/,"")||file.name;
-    const isMedia=/^(image|video|audio)\\//i.test(file.type);
+    const baseName=file.name.replace(/\.[^.]+$/,"")||file.name;
+    const isMedia=/^(image|video|audio)\//i.test(file.type);
     const url=existingUrl||await upload(file,"folder-"+slugify(folderName),parts.length>1?parts.slice(1).join("/"):file.name);
     saveUploadTask(taskId(file),{url,message:"File stored; saving its library entry…"});
     const record={kind:isMedia?"media":"resource",title:baseName.slice(0,120),slug:(slugify(folderName)+"-"+slugify(relative)+"-"+uniqueId().slice(0,8)).slice(0,180),summary:"File shared from the folder “"+folderName+"”.",category:folderName.slice(0,60),body:"Uploaded as part of folder: "+relative,tags:["folder-upload",folderName,...parts.slice(1,-1)].filter(Boolean),file_url:url,file_name:file.name,file_type:file.type||"application/octet-stream",file_size:file.size,cover_url:file.type.startsWith("image/")?url:null,external_url:null,published:publish,updated_at:new Date().toISOString()};

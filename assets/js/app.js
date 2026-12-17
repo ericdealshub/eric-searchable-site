@@ -112,7 +112,7 @@
     const projects = entries.filter(x => x.kind === "project");
     const articles = entries.filter(x => x.kind === "article");
     const resources = entries.filter(x => x.kind === "resource");
-    const media = entries.filter(x => x.kind === "media");
+    const media = entries.filter(x => x.kind === "media").sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 
     $("projectGrid").innerHTML = projects.length
       ? projects.slice(0, 3).map(card).join("")
@@ -388,14 +388,37 @@
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-
       entries = data || [];
-      render();
-
     } catch (err) {
       console.error("CONTENT LIBRARY ERROR:", err);
       toast("Content library could not load.");
     }
+
+    // Publicly published Media Corner files appear in the existing homepage media gallery.
+    try {
+      const { data, error } = await client
+        .from("hub_private_files")
+        .select("id,name,mime_type,public_title,public_description,created_at")
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(24);
+      if (error) throw error;
+      const api = String(config.MEDIA_API_URL || "").replace(/\/$/, "");
+      const published = (data || []).map(file => ({
+        id: file.id,
+        kind: "media",
+        title: file.public_title || file.name,
+        summary: file.public_description || "",
+        file_type: file.mime_type || "application/octet-stream",
+        file_url: api + "/public/" + encodeURIComponent(file.id),
+        file_name: file.name,
+        created_at: file.created_at
+      }));
+      entries = entries.concat(published);
+    } catch (err) {
+      console.error("PUBLISHED MEDIA LOADING ERROR:", err);
+    }
+    render();
   }
 
   render();

@@ -25,3 +25,14 @@ drop policy if exists "Media Corner admins update own files" on public.hub_priva
 create policy "Media Corner admins update own files" on public.hub_private_files for update to authenticated using (user_id=auth.uid() and exists(select 1 from public.hub_admins a where a.user_id=auth.uid())) with check (user_id=auth.uid() and exists(select 1 from public.hub_admins a where a.user_id=auth.uid()));
 drop policy if exists "Media Corner admins delete own files" on public.hub_private_files;
 create policy "Media Corner admins delete own files" on public.hub_private_files for delete to authenticated using (user_id=auth.uid() and exists(select 1 from public.hub_admins a where a.user_id=auth.uid()));
+
+-- Optional homepage publishing. Only rows explicitly marked as published are visible to visitors.
+alter table public.hub_private_files
+ add column if not exists is_published boolean not null default false,
+ add column if not exists public_title text,
+ add column if not exists public_description text;
+revoke all on table public.hub_private_files from anon;
+grant select on table public.hub_private_files to anon;
+drop policy if exists "Anyone can read published Media Corner files" on public.hub_private_files;
+create policy "Anyone can read published Media Corner files" on public.hub_private_files
+ for select to anon, authenticated using (is_published = true);

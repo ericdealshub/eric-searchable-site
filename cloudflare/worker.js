@@ -11,6 +11,35 @@ async function usage(bucket,uid){let cursor,total=0;do{const page=await bucket.l
 export default {async fetch(request,env){
  const allowed=env.SITE_ORIGIN||"https://ericdealshub.github.io",url=new URL(request.url),origin=request.headers.get("Origin")||"";
  if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(allowed)});
+ // Public delivery is restricted to files explicitly marked as published in Supabase.
+ if(url.pathname.startsWith("/public/")&&request.method==="GET"){
+  const id=url.pathname.slice("/public/".length);
+  if(!/^[0-9a-f-]{36}$/i.test(id))return new Response("File not found.",{status:404});
+  const base=env.SUPABASE_URL.endsWith("/")?env.SUPABASE_URL.slice(0,-1):env.SUPABASE_URL;
+  const lookup=await fetch(base+"/rest/v1/hub_private_files?select=user_id,object_key,mime_type,name&id=eq."+encodeURIComponent(id)+"&is_published=eq.true",{headers:{apikey:env.SUPABASE_ANON_KEY}});
+  if(!lookup.ok)return new Response("Published file unavailable.",{status:502});
+  const rows=await lookup.json(),file=rows[0];
+  if(!file||!safeKey(file.object_key,file.user_id))return new Response("File not found.",{status:404});
+  const full=await env.MEDIA_BUCKET.head(file.object_key);
+  if(!full)return new Response("File not found.",{status:404});
+  let range=null,status=200;const rh=request.headers.get("Range");
+  if(rh){
+   if(!rh.startsWith("bytes="))return new Response("Invalid range.",{status:416,headers:{"Content-Range":"bytes */"+full.size}});
+   const p=rh.slice(6).split("-");if(p.length!==2)return new Response("Invalid range.",{status:416});
+   let start=p[0]===""?null:Number(p[0]),end=p[1]===""?null:Number(p[1]);
+   if(start===null){const suffix=end||0;if(suffix<=0)return new Response("Invalid range.",{status:416});start=Math.max(0,full.size-suffix);end=full.size-1;}
+   else if(end===null||end>=full.size)end=full.size-1;
+   if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||start>=full.size||end<start)return new Response("Range not satisfiable.",{status:416,headers:{"Content-Range":"bytes */"+full.size}});
+   range={offset:start,length:end-start+1};status=206;
+  }
+  const object=await env.MEDIA_BUCKET.get(file.object_key,range?{range}:{});
+  if(!object)return new Response("File not found.",{status:404});
+  const h=new Headers({"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length,Content-Range,Accept-Ranges","Cache-Control":"public, max-age=300"});
+  object.writeHttpMetadata(h);h.set("ETag",object.httpEtag);h.set("Content-Length",String(range?range.length:object.size));h.set("Accept-Ranges","bytes");
+  h.set("Content-Disposition",url.searchParams.get("download")==="1"?"attachment":"inline");
+  if(range)h.set("Content-Range","bytes "+range.offset+"-"+(range.offset+range.length-1)+"/"+full.size);
+  return new Response(object.body,{status,headers:h});
+ }
  if(url.pathname==="/download"&&request.method==="GET"){
   const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET),key=url.searchParams.get("key")||"";
   if(!t||!safeKey(key,t.uid)||t.key!==key)return new Response("Link expired or invalid.",{status:403});

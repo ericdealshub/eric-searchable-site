@@ -1,0 +1,124 @@
+(() => {
+  const $ = id => document.getElementById(id), cfg = window.HUB_CONFIG || {};
+  const API = String(cfg.MEDIA_API_URL || "").replace(/\/$/,""), PART = 32*1024*1024;
+  const STATE = "erics_media_corner_uploads_v1";
+  let db, user, files=[], folder="";
+  const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const sizeText = n => {if(!n)return "0 B";const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<4){n/=1024;i++;}return n.toFixed(i?1:0)+" "+u[i];};
+  const say = (s,bad=false) => {$("mc-status").textContent=s;$("mc-status").style.color=bad?"#ff9da9":"";};
+  const getStates = () => {try{return JSON.parse(localStorage.getItem(STATE)||"{}");}catch{return {};}};
+  const setStates = s => localStorage.setItem(STATE,JSON.stringify(s));
+  const fileId = f => [f.name,f.size,f.lastModified].join("|");
+  async function accessToken(){const r=await db.auth.getSession();if(!r.data.session)throw Error("Your session expired. Sign in again.");return r.data.session.access_token;}
+  async function api(path,opts={}){
+    if(!API)throw Error("Cloudflare Worker URL is missing. Complete the setup in cloudflare/README.md.");
+    const jwt=await accessToken(),res=await fetch(API+path,{...opts,headers:{Authorization:"Bearer "+jwt,...(opts.headers||{})}});
+    const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw Error(data.error||"Storage request failed ("+res.status+").");
+    return data;
+  }
+  async function checkAdmin(u){
+    const r=await db.from("hub_admins").select("user_id").eq("user_id",u.id).maybeSingle();
+    if(r.error)throw r.error;if(!r.data)throw Error("Access denied. This account is not an approved administrator.");
+  }
+  async function refresh(){
+    $("mc-files-list").innerHTML='<p class="mc-empty">Loading…</p>';
+    const r=await db.from("hub_private_files").select("*").order("folder_path").order("name");
+    if(r.error)throw r.error;files=r.data||[];render();
+    const used=files.reduce((s,f)=>s+Number(f.size_bytes||0),0),quota=10*1024**3;
+    $("mc-storage-text").textContent=sizeText(used)+" / 10 GB";
+    $("mc-storage-bar").style.width=Math.min(100,used/quota*100)+"%";
+    $("mc-storage-note").textContent="Free-tier storage cap: 10 GB. New uploads are blocked before exceeding this configured limit.";
+  }
+  function render(){
+    const q=$("mc-search").value.toLowerCase().trim(),type=$("mc-type").value;
+    const inFolder=f=>!folder||f.folder_path===folder||f.folder_path.startsWith(folder+"/");
+    const filtered=files.filter(f=>inFolder(f)&&(f.name+" "+f.folder_path).toLowerCase().includes(q)&&
+      (type==="all"||(type==="document"?!/^(audio|video|image)\//.test(f.mime_type):f.mime_type.startsWith(type+"/"))));
+    const direct=filtered.filter(f=>(f.folder_path||"")===folder);
+    const prefixes=new Set();
+    filtered.forEach(f=>{const p=(f.folder_path||"").split("/").filter(Boolean);const start=folder?folder.split("/").length:0;if(p.length>start)prefixes.add(p.slice(0,start+1).join("/"));});
+    const dirs=Array.from(prefixes).filter(p=>p!==folder).sort();
+    let html="";
+    dirs.forEach(p=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">📁</span><div class="mc-file-info"><strong>'+esc(p.split("/").pop())+'</strong><small>Folder</small></div></div><div class="mc-file-actions"><button data-open-folder="'+esc(p)+'">Open</button><button data-rename-folder="'+esc(p)+'">Rename</button><button data-move-folder="'+esc(p)+'">Move</button></div></article>';});
+    direct.forEach(f=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">'+icon(f.mime_type)+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(f.mime_type)+' · '+sizeText(Number(f.size_bytes))+'</small></div></div><div class="mc-file-actions"><button data-open-file="'+f.id+'">Open</button><button data-download="'+f.id+'">Download</button><button data-rename="'+f.id+'">Rename</button><button data-move="'+f.id+'">Move</button><button class="danger" data-delete="'+f.id+'">Delete</button></div></article>';});
+    $("mc-files-list").innerHTML=html||'<p class="mc-empty">No files or folders found here.</p>';
+    let crumbs='<button data-crumb="">Home</button>';
+    if(folder){const p=folder.split("/");p.forEach((x,i)=>{crumbs+=' / <button data-crumb="'+esc(p.slice(0,i+1).join("/"))+'">'+esc(x)+'</button>';});}
+    $("mc-breadcrumbs").innerHTML=crumbs;
+  }
+  function icon(m){return m.startsWith("audio/")?"♫":m.startsWith("video/")?"▶":m.startsWith("image/")?"▧":"▤";}
+  async function getUrl(key){return (await api("/api/download-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key})})).url;}
+  async function openFile(f,download){
+    let url=await getUrl(f.object_key);if(download)url+="&download=1";
+    if(download){const a=document.createElement("a");a.href=url;a.download=f.name;a.rel="noopener";document.body.appendChild(a);a.click();a.remove();return;}
+    const p=$("mc-player"),m=f.mime_type||"";
+    if(m.startsWith("audio/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><audio controls autoplay src='"+esc(url)+"'></audio>";
+    else if(m.startsWith("video/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><video controls autoplay playsinline src='"+esc(url)+"'></video>";
+    else if(m.startsWith("image/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><img style='max-width:100%;max-height:65vh;display:block;margin-top:12px' src='"+esc(url)+"' alt=''>";
+    else{window.open(url,"_blank","noopener");return;}
+    p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"center"});
+  }
+  async function sendPart(key,id,n,blob){
+    let last;
+    for(let attempt=1;attempt<=3;attempt++){
+      try{const jwt=await accessToken(),r=await fetch(API+"/api/part",{method:"POST",headers:{Authorization:"Bearer "+jwt,"X-Upload-Key":key,"X-Upload-Id":id,"X-Part-Number":String(n)},body:blob}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Part failed");return d.etag;}
+      catch(e){last=e;if(attempt<3)await new Promise(ok=>setTimeout(ok,700*attempt));}
+    }throw last||Error("Upload part failed");
+  }
+  async function uploadFile(f,relative,index,total){
+    const row=document.createElement("div");row.className="mc-queue-item";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Preparing…</div><progress max='100' value='0'></progress>";$("mc-queue").appendChild(row);
+    const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),states=getStates(),id=fileId(f);let st=states[id];
+    try{
+      if(!st){const init=await api("/api/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({size:f.size,mimeType:f.type||"application/octet-stream"})});st={key:init.key,uploadId:init.uploadId,partSize:init.partSize||PART,parts:[]};states[id]=st;setStates(states);}
+      const partSize=st.partSize||PART,count=Math.ceil(f.size/partSize);
+      for(let n=1;n<=count;n++){if(st.parts.some(p=>p.partNumber===n))continue;label.textContent="Uploading part "+n+" of "+count+" · file "+(index+1)+"/"+total;const etag=await sendPart(st.key,st.uploadId,n,f.slice((n-1)*partSize,Math.min(f.size,n*partSize)));st.parts.push({partNumber:n,etag});states[id]=st;setStates(states);bar.value=Math.round(st.parts.length/count*100);}
+      label.textContent="Completing upload…";
+      await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)})});
+      const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
+      const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:f.type||"application/octet-stream",size_bytes:f.size,last_modified:f.lastModified});
+      if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;return true;
+    }catch(e){label.textContent="Paused: "+e.message;row.insertAdjacentHTML("beforeend","<small>To resume, select this same file again. Completed parts are retained.</small>");return false;}
+  }
+  async function uploadSelection(input){
+    const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;$("mc-queue").innerHTML="";
+    let done=0,failed=0;for(let i=0;i<selected.length;i++){if(await uploadFile(selected[i],selected[i].webkitRelativePath||selected[i].name,i,selected.length))done++;else failed++;}
+    say("Upload run: "+done+" completed, "+failed+" failed. Reselect failed files to resume.",failed>0);input.value="";await refresh();
+  }
+  async function changeFile(id,action){
+    const f=files.find(x=>x.id===id);if(!f)return;
+    if(action==="delete"){if(!confirm("Permanently delete "+f.name+"?"))return;await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:f.object_key})});const r=await db.from("hub_private_files").delete().eq("id",id);if(r.error)throw r.error;}
+    if(action==="rename"){const n=prompt("New file name:",f.name);if(!n||!n.trim())return;const r=await db.from("hub_private_files").update({name:n.trim(),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}
+    if(action==="move"){const p=prompt("Destination folder path (blank for root):",f.folder_path||"");if(p===null)return;const r=await db.from("hub_private_files").update({folder_path:p.replace(/^\/+|\/+$/g,""),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}
+    await refresh();
+  }
+  async function folderChange(path,action){
+    if(action==="open"){folder=path;render();return;}
+    const name=path.split("/").pop(),parent=path.split("/").slice(0,-1).join("/");
+    const next=prompt(action==="rename"?"New folder name":"Move folder to path",action==="rename"?name:parent);if(next===null||!next.trim())return;
+    const rows=files.filter(f=>f.folder_path===path||f.folder_path.startsWith(path+"/"));
+    for(const f of rows){const suffix=f.folder_path.slice(path.length).replace(/^\//,"");const newPath=action==="rename"?[parent,next.trim(),suffix].filter(Boolean).join("/"): [next.trim(),suffix].filter(Boolean).join("/");const r=await db.from("hub_private_files").update({folder_path:newPath,updated_at:new Date().toISOString()}).eq("id",f.id);if(r.error)throw r.error;}
+    await refresh();
+  }
+  async function init(){
+    if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY||!window.supabase)throw Error("Supabase configuration is missing.");
+    db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
+    const s=await db.auth.getSession();if(!s.data.session)return;
+    user=s.data.session.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;await refresh();
+  }
+  $("mc-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{if(!db)db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);const r=await db.auth.signInWithPassword({email:$("mc-email").value.trim(),password:$("mc-password").value});if(r.error)throw r.error;user=r.data.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;await refresh();}catch(err){$("mc-login-message").textContent=err.message;}finally{b.disabled=false;}});
+  $("mc-files").addEventListener("change",e=>uploadSelection(e.currentTarget));$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
+  $("mc-search").addEventListener("input",render);$("mc-type").addEventListener("change",render);$("mc-refresh").addEventListener("click",()=>refresh().catch(e=>say(e.message,true)));
+  $("mc-logout").addEventListener("click",async()=>{await db.auth.signOut();location.reload();});
+  $("mc-files-list").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;try{
+    if(b.dataset.openFolder!==undefined)await folderChange(b.dataset.openFolder,"open");
+    else if(b.dataset.renameFolder!==undefined)await folderChange(b.dataset.renameFolder,"rename");
+    else if(b.dataset.moveFolder!==undefined)await folderChange(b.dataset.moveFolder,"move");
+    else if(b.dataset.crumb!==undefined){folder=b.dataset.crumb;render();}
+    else if(b.dataset.openFile||b.dataset.download){const f=files.find(x=>x.id===(b.dataset.openFile||b.dataset.download));if(f)await openFile(f,!!b.dataset.download);}
+    else if(b.dataset.delete)await changeFile(b.dataset.delete,"delete");
+    else if(b.dataset.rename)await changeFile(b.dataset.rename,"rename");
+    else if(b.dataset.move)await changeFile(b.dataset.move,"move");
+  }catch(err){say(err.message,true);}});
+  init().catch(err=>{$("mc-login").hidden=false;$("mc-login-message").textContent=err.message;});
+})();

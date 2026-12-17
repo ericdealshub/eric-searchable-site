@@ -145,3 +145,27 @@ The public site includes:
 ## SEO
 
 The existing Google verification meta tag is preserved. The sitemap and robots.txt remain configured for the existing GitHub Pages URL. After deploying, inspect the homepage in Google Search Console and request indexing if needed.
+
+
+## Eric's Media Corner — private personal cloud library
+
+A separate private file manager is available at `media.html`. It reuses the existing Supabase administrator sign-in but does not change the public Projects, Articles, Resources, Media, profile or publishing dashboard.
+
+### Storage and cost
+
+The private library uses a separate private Cloudflare R2 bucket for the actual file bytes and the existing Supabase project for private file metadata and authentication. The free R2 allowance includes 10 GB-month of Standard storage, 1 million Class A operations and 10 million Class B operations monthly, with no internet egress charge. The new-customer Standard storage rate from 1 January 2027 is US$0.0185/GB-month; therefore 100 GB is approximately US$1.67/month for storage alone, before applicable taxes or other usage. The implementation is initially configured to stop uploads at 10 GiB to avoid intentionally exceeding the free storage allowance. A true 100 GB library cannot be guaranteed at UGX 0.
+
+R2 supports multipart uploads up to 4.995 TiB per object, so files above 6 GB are technically supported by the storage backend. Multipart uploads use 32 MiB parts, retry failed parts and store resume state in the browser.
+
+### Activation
+
+1. Run `media-corner-setup.sql` in the existing Supabase SQL Editor.
+2. Follow `cloudflare/README.md` to create the private R2 bucket, configure Worker secrets and deploy the Worker.
+3. Set `MEDIA_API_URL` in `assets/js/config.js` to the deployed Worker URL.
+4. Open `https://ericdealshub.github.io/eric-searchable-site/media.html` and sign in with the existing administrator account.
+
+Keep the R2 bucket private. Never add a public bucket domain, Supabase service-role key or R2 secret to frontend code. The existing `hub-media` bucket remains public for already-published public content; it is separate from the private Media Corner bucket.
+
+### Current implementation boundaries
+
+Folder upload preserves folder paths in the private metadata table. Rename and move update the stored folder/name metadata without copying large objects. Temporary download links expire after 10 minutes. To resume an interrupted upload, reselect the same file on the same browser/device. The browser must remain open during an active transfer. A real multi-gigabyte upload, interruption recovery, streaming and access-control test must be performed after deployment; GitHub repository access alone cannot verify Cloudflare resources or private account settings.

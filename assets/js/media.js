@@ -39,10 +39,10 @@
     $("mc-files-list").innerHTML='<p class="mc-empty">Loading…</p>';
     const r=await db.from("hub_private_files").select("*").order("folder_path").order("name");
     if(r.error)throw r.error;files=r.data||[];render();
-    const used=files.reduce((s,f)=>s+Number(f.size_bytes||0),0),quota=10*1000**3;
-    $("mc-storage-text").textContent=sizeText(used)+" / 10 GB";
-    $("mc-storage-bar").style.width=Math.min(100,used/quota*100)+"%";
-    $("mc-storage-note").textContent="Free-tier storage cap: 10 GB. New uploads are blocked before exceeding this configured limit.";
+    const r2Used=files.filter(f=>(f.storage_provider||"r2")==="r2").reduce((s,f)=>s+Number(f.size_bytes||0),0),supabaseUsed=files.filter(f=>f.storage_provider==="supabase").reduce((s,f)=>s+Number(f.size_bytes||0),0),used=r2Used+supabaseUsed,quota=10*1000**3;
+    $("mc-storage-text").textContent="R2 "+sizeText(r2Used)+" · Supabase "+sizeText(supabaseUsed);
+    $("mc-storage-bar").style.width=Math.min(100,r2Used/quota*100)+"%";
+    $("mc-storage-note").textContent="R2 usage shown against the configured 10 GB meter. Supabase usage is tracked separately; its available quota depends on your Supabase plan.";
   }
   function mimeOf(f){
     if(f.mime_type&&f.mime_type!=="application/octet-stream")return f.mime_type;
@@ -62,7 +62,7 @@
     const dirs=Array.from(prefixes).filter(p=>p!==folder).sort();
     let html="";
     dirs.forEach(p=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">📁</span><div class="mc-file-info"><strong>'+esc(p.split("/").pop())+'</strong><small>Folder</small></div></div><div class="mc-file-actions"><button data-open-folder="'+esc(p)+'">Open</button><button data-rename-folder="'+esc(p)+'">Rename</button><button data-move-folder="'+esc(p)+'">Move</button></div></article>';});
-    direct.forEach(f=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">'+icon(mimeOf(f))+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(mimeOf(f))+' · '+sizeText(Number(f.size_bytes))+(f.folder_path?' · '+esc(f.folder_path):'')+'</small></div></div><div class="mc-file-actions"><button data-open-file="'+f.id+'">Open</button><button data-download="'+f.id+'">Download</button><button data-rename="'+f.id+'">Rename</button><button data-move="'+f.id+'">Move</button><button class="danger" data-delete="'+f.id+'">Delete</button></div></article>';});
+    direct.forEach(f=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">'+icon(mimeOf(f))+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(mimeOf(f))+' · '+sizeText(Number(f.size_bytes))+' · '+((f.storage_provider||'r2')==='supabase'?'Supabase':'R2')+(f.folder_path?' · '+esc(f.folder_path):'')+'</small></div></div><div class="mc-file-actions"><button data-open-file="'+f.id+'">Open</button><button data-download="'+f.id+'">Download</button><button data-rename="'+f.id+'">Rename</button><button data-move="'+f.id+'">Move</button><button class="danger" data-delete="'+f.id+'">Delete</button></div></article>';});
     const list=$("mc-files-list");list.classList.toggle("mc-grid-mode",viewMode==="grid");list.innerHTML=html||'<p class="mc-empty">No files or folders found here.</p>';$("mc-item-count").textContent=direct.length+" items";
     let crumbs='<button data-crumb="">Home</button>';
     if(folder){const p=folder.split("/");p.forEach((x,i)=>{crumbs+=' / <button data-crumb="'+esc(p.slice(0,i+1).join("/"))+'">'+esc(x)+'</button>';});}
@@ -208,7 +208,7 @@
     const f=files.find(x=>x.id===id);if(!f)return;
     if(action==="delete"){if(!confirm("Permanently delete "+f.name+"?"))return;if((f.storage_provider||"r2")==="supabase"){const removed=await db.storage.from(SUPABASE_BUCKET).remove([f.object_key]);if(removed.error)throw removed.error;}else{await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:f.object_key})});}const r=await db.from("hub_private_files").delete().eq("id",id);if(r.error)throw r.error;}
     if(action==="rename"){const n=prompt("New file name:",f.name);if(!n||!n.trim())return;if((f.storage_provider||"r2")==="supabase"){const newPath=f.object_key.slice(0,f.object_key.lastIndexOf("/")+1)+n.trim();const moved=await db.storage.from(SUPABASE_BUCKET).move(f.object_key,newPath);if(moved.error)throw moved.error;const r=await db.from("hub_private_files").update({name:n.trim(),object_key:newPath,updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}else{const r=await db.from("hub_private_files").update({name:n.trim(),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}}
-    if(action==="move"){const p=prompt("Destination folder path (blank for root):",f.folder_path||"");if(p===null)return;const r=await db.from("hub_private_files").update({folder_path:p.replace(/^\/+|\/+$/g,""),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}
+    if(action==="move"){const p=prompt("Destination folder path (blank for root):",f.folder_path||"");if(p===null)return;const clean=p.replace(/^\/+|\/+$/g,"");if((f.storage_provider||"r2")==="supabase"){const newPath=user.id+"/"+[clean,f.name].filter(Boolean).join("/");const moved=await db.storage.from(SUPABASE_BUCKET).move(f.object_key,newPath);if(moved.error)throw moved.error;const r=await db.from("hub_private_files").update({folder_path:clean,object_key:newPath,updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}else{const r=await db.from("hub_private_files").update({folder_path:clean,updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}}
     await refresh();
   }
   async function folderChange(path,action){
@@ -216,7 +216,7 @@
     const name=path.split("/").pop(),parent=path.split("/").slice(0,-1).join("/");
     const next=prompt(action==="rename"?"New folder name":"Move folder to path",action==="rename"?name:parent);if(next===null||(action==="rename"&&!next.trim()))return;
     const rows=files.filter(f=>f.folder_path===path||f.folder_path.startsWith(path+"/"));
-    for(const f of rows){const suffix=f.folder_path.slice(path.length).replace(/^\//,"");const newPath=action==="rename"?[parent,next.trim(),suffix].filter(Boolean).join("/"): [next.trim(),suffix].filter(Boolean).join("/");const r=await db.from("hub_private_files").update({folder_path:newPath,updated_at:new Date().toISOString()}).eq("id",f.id);if(r.error)throw r.error;}
+    for(const f of rows){const suffix=f.folder_path.slice(path.length).replace(/^\//,"");const newPath=action==="rename"?[parent,next.trim(),suffix].filter(Boolean).join("/"): [next.trim(),suffix].filter(Boolean).join("/");let objectKey=f.object_key;if((f.storage_provider||"r2")==="supabase"){const nextKey=user.id+"/"+[newPath,f.name].filter(Boolean).join("/");const moved=await db.storage.from(SUPABASE_BUCKET).move(objectKey,nextKey);if(moved.error)throw moved.error;objectKey=nextKey;}const r=await db.from("hub_private_files").update({folder_path:newPath,object_key:objectKey,updated_at:new Date().toISOString()}).eq("id",f.id);if(r.error)throw r.error;}
     await refresh();
   }
   async function init(){

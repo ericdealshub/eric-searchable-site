@@ -59,27 +59,33 @@
     else{window.open(url,"_blank","noopener");return;}
     p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"center"});
   }
-  async function sendPart(key,id,n,blob){
+  async function sendPart(key,id,n,blob,signal){
     let last;
     for(let attempt=1;attempt<=3;attempt++){
-      try{const jwt=await accessToken(),r=await fetch(API+"/api/part",{method:"POST",headers:{Authorization:"Bearer "+jwt,"X-Upload-Key":key,"X-Upload-Id":id,"X-Part-Number":String(n)},body:blob}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Part failed");return d.etag;}
-      catch(e){last=e;if(attempt<3)await new Promise(ok=>setTimeout(ok,700*attempt));}
+      if(signal.aborted)throw new DOMException("Upload cancelled","AbortError");
+      try{const jwt=await accessToken(),r=await fetch(API+"/api/part",{method:"POST",headers:{Authorization:"Bearer "+jwt,"X-Upload-Key":key,"X-Upload-Id":id,"X-Part-Number":String(n)},body:blob,signal}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Part failed");return d.etag;}
+      catch(e){if(signal.aborted||e.name==="AbortError")throw e;last=e;if(attempt<3)await new Promise(ok=>setTimeout(ok,700*attempt));}
     }throw last||Error("Upload part failed");
   }
   async function uploadFile(f,relative,index,total){
-    const row=document.createElement("div");row.className="mc-queue-item";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Preparing…</div><progress max='100' value='0'></progress>";$("mc-queue").appendChild(row);
-    const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),states=getStates(),id=fileId(f);let st=states[id];
+    const row=document.createElement("div");row.className="mc-queue-item";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Preparing…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Cancel upload</button>";$("mc-queue").appendChild(row);
+    const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),states=getStates(),id=fileId(f);let st=states[id];
+    cancel.addEventListener("click",()=>{cancel.disabled=true;cancel.textContent="Cancelling…";controller.abort();});
     try{
       if(!st){const init=await api("/api/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({size:f.size,mimeType:f.type||"application/octet-stream"})});st={key:init.key,uploadId:init.uploadId,partSize:init.partSize||PART,parts:[]};states[id]=st;setStates(states);}
       const partSize=st.partSize||PART,count=Math.ceil(f.size/partSize);
-      for(let n=1;n<=count;n++){if(st.parts.some(p=>p.partNumber===n))continue;label.textContent="Uploading part "+n+" of "+count+" · file "+(index+1)+"/"+total;const etag=await sendPart(st.key,st.uploadId,n,f.slice((n-1)*partSize,Math.min(f.size,n*partSize)));st.parts.push({partNumber:n,etag});states[id]=st;setStates(states);bar.value=Math.round(st.parts.length/count*100);}
+      for(let n=1;n<=count;n++){if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");if(st.parts.some(p=>p.partNumber===n))continue;label.textContent="Uploading part "+n+" of "+count+" · file "+(index+1)+"/"+total;const etag=await sendPart(st.key,st.uploadId,n,f.slice((n-1)*partSize,Math.min(f.size,n*partSize)),controller.signal);st.parts.push({partNumber:n,etag});states[id]=st;setStates(states);bar.value=Math.round(st.parts.length/count*100);}
+      if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");
       label.textContent="Completing upload…";
-      try{await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)})});}
+      try{await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)}),signal:controller.signal});}
       catch(error){if(error.message.includes("completed upload was removed")){delete states[id];setStates(states);}throw error;}
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
       const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:f.type||"application/octet-stream",size_bytes:f.size,last_modified:f.lastModified});
-      if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;return true;
-    }catch(e){label.textContent="Paused: "+e.message;row.insertAdjacentHTML("beforeend","<small>To resume, select this same file again. Completed parts are retained.</small>");return false;}
+      if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;cancel.remove();return true;
+    }catch(e){
+      if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled. Completed parts are saved; select this same file later to resume.";cancel.textContent="Cancelled";cancel.disabled=true;}
+      else{label.textContent="Paused: "+e.message;cancel.remove();}
+      row.insertAdjacentHTML("beforeend","<small>Completed parts are retained. Reselect this same file to resume.</small>");return false;}
   }
   async function uploadSelection(input){
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;$("mc-queue").innerHTML="";

@@ -257,126 +257,142 @@
     return db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
   }
 
-  async function uploadWholeFolder() {
-    const picker = $("folderInput");
-    const files = Array.from(picker.files || []);
-
-    if (!files.length) {
-      toast("Select a folder first.");
-      return;
-    }
-
-    if (!currentUser) {
-      toast("Please sign in again.");
-      return;
-    }
-
-    const total = files.length;
-    const oversized = files.filter(f => f.size > 50 * 1024 * 1024);
-
-    if (oversized.length) {
-      msg(
-        "folderProgressText",
-        `${oversized.length} file(s) exceed 50 MB. Remove or compress them before uploading.`,
-        true
-      );
-      $("folderProgress").hidden = false;
-      return;
-    }
-
-    const firstPath = files[0].webkitRelativePath || files[0].name;
-    const folderName = firstPath.split("/")[0] || "Uploaded folder";
-    const publish = $("folderPublished").checked;
-
-    const btn = $("uploadFolderBtn");
-    const progress = $("folderProgress");
-    const bar = $("folderProgressBar");
-    const label = $("folderProgressText");
-
-    btn.disabled = true;
-    progress.hidden = false;
-    bar.style.width = "0%";
-    label.textContent = `Preparing ${total} files…`;
-
-    let completed = 0;
-    const failed = [];
-
-    for (const file of files) {
-      const relative = file.webkitRelativePath || file.name;
-      const parts = relative.split("/");
-      const insidePath =
-        parts.length > 1 ? parts.slice(1).join("/") : file.name;
-
-      const baseName = file.name.replace(/\.[^.]+$/, "") || file.name;
-      const isMedia = /^(image|video|audio)\//i.test(file.type);
-      const kind = isMedia ? "media" : "resource";
-
-      try {
-        const url = await upload(
-          file,
-          `folder-${slugify(folderName)}`,
-          insidePath
-        );
-
-        const record = {
-          kind,
-          title: baseName.slice(0, 120),
-          slug: `${slugify(folderName)}-${slugify(relative)}-${uniqueId().slice(0, 8)}`.slice(0, 180),
-          summary: `File shared from the folder “${folderName}”.`,
-          category: folderName.slice(0, 60),
-          body: `Uploaded as part of folder: ${relative}`,
-          tags: ["folder-upload", folderName, ...parts.slice(1, -1)].filter(Boolean),
-          file_url: url,
-          file_name: file.name,
-          file_type: file.type || "application/octet-stream",
-          file_size: file.size,
-          cover_url: file.type.startsWith("image/") ? url : null,
-          external_url: null,
-          published: publish,
-          updated_at: new Date().toISOString()
-        };
-
-        const { error } = await db
-          .from("hub_entries")
-          .insert(record);
-
-        if (error) throw error;
-      } catch (err) {
-        console.error("Folder upload failed:", relative, err);
-        failed.push(`${relative}: ${err.message || "upload failed"}`);
+  const ADMIN_TASKS_KEY = "erics_hub_admin_upload_tasks_v1";
+  let uploadQueue = [];
+  let queuePaused = false;
+  let queueRunning = false;
+  const taskId = file => [file.name,file.size,file.lastModified].join("|");
+  const getUploadTasks = () => { try { return JSON.parse(localStorage.getItem(ADMIN_TASKS_KEY)||"{}"); } catch { return {}; } };
+  function saveUploadTask(id,patch) {
+    const all=getUploadTasks();
+    all[id]={...(all[id]||{}),...patch,id,updatedAt:Date.now()};
+    localStorage.setItem(ADMIN_TASKS_KEY,JSON.stringify(all));
+    renderUploadTasks();
+  }
+  function renderUploadTasks() {
+    const host=$("adminTransferList"); if(!host)return;
+    const all=Object.values(getUploadTasks()).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+    host.innerHTML=all.length?all.map(t=>'<article class="admin-transfer-row"><div><b>'+esc(t.name)+'</b><small>'+((Number(t.size)||0)/1048576).toFixed(2)+' MB · '+esc(t.message||t.status)+'</small></div><span class="admin-transfer-status">'+esc(t.status)+'</span><div class="admin-transfer-actions">'+(["paused","failed","queued"].includes(t.status)?'<button type="button" data-retry-task="'+esc(t.id)+'">Retry / reselect</button>':"")+(t.status!=="uploading"?'<button type="button" data-remove-task="'+esc(t.id)+'">Remove</button>':"")+'</div></article>').join(""):'<p class="muted">No upload tasks yet.</p>';
+  }
+  function setQueueMessage(text,bad=false){msg("folderProgressText",text,bad);}
+  async function createFolderEntry(file,folderName,relative,publish,existingUrl=null) {
+    const parts=relative.split("/");
+    const baseName=file.name.replace(/\\.[^.]+$/,"")||file.name;
+    const isMedia=/^(image|video|audio)\\//i.test(file.type);
+    const url=existingUrl||await upload(file,"folder-"+slugify(folderName),parts.length>1?parts.slice(1).join("/"):file.name);
+    const record={kind:isMedia?"media":"resource",title:baseName.slice(0,120),slug:(slugify(folderName)+"-"+slugify(relative)+"-"+uniqueId().slice(0,8)).slice(0,180),summary:"File shared from the folder “"+folderName+"”.",category:folderName.slice(0,60),body:"Uploaded as part of folder: "+relative,tags:["folder-upload",folderName,...parts.slice(1,-1)].filter(Boolean),file_url:url,file_name:file.name,file_type:file.type||"application/octet-stream",file_size:file.size,cover_url:file.type.startsWith("image/")?url:null,external_url:null,published:publish,updated_at:new Date().toISOString()};
+    const {error}=await db.from("hub_entries").insert(record);
+    if(error)throw error;
+    return url;
+  }
+  async function runUploadQueue() {
+    if(queueRunning)return;
+    queueRunning=true;
+    const bar=$("folderProgressBar"),label=$("folderProgressText"),progress=$("folderProgress");
+    $("uploadFolderBtn").disabled=true;
+    $("pauseUploadsBtn").disabled=false;
+    $("cancelUploadsBtn").disabled=false;
+    progress.hidden=false;
+    try{
+      while(uploadQueue.length){
+        if(queuePaused){setQueueMessage("Uploads paused. Your completed files are safe. Press Resume to continue.");break;}
+        const item=uploadQueue[0],id=taskId(item.file),old=getUploadTasks()[id]||{};
+        if(old.status==="completed"){uploadQueue.shift();continue;}
+        saveUploadTask(id,{name:item.file.name,size:item.file.size,status:"uploading",message:old.url?"Saving content record…":"Uploading file…"});
+        try{
+          const url=await createFolderEntry(item.file,item.folderName,item.relative,item.publish,old.url||null);
+          saveUploadTask(id,{status:"completed",message:"Uploaded and "+(item.publish?"published":"saved as draft"),url});
+          item.done=true;
+        }catch(error){
+          saveUploadTask(id,{status:"failed",message:error.message||"Upload failed"});
+          item.error=error.message||"Upload failed";
+        }
+        uploadQueue.shift();
+        const all=getUploadTasks(),done=Object.values(all).filter(t=>t.status==="completed").length;
+        const total=Object.keys(all).length;
+        bar.style.width=(total?Math.round(done/total*100):0)+"%";
+        label.textContent=done+" of "+total+" files completed"+(item.error?". Last error: "+item.error:"");
+        await loadEntries();
       }
-
-      completed++;
-
-      const percent = Math.round(completed / total * 100);
-      bar.style.width = percent + "%";
-
-      label.textContent =
-        `Uploaded ${completed} of ${total} files (${percent}%).` +
-        (failed.length ? ` ${failed.length} failed.` : "");
+    }finally{
+      queueRunning=false;
+      $("uploadFolderBtn").disabled=false;
+      $("pauseUploadsBtn").disabled=true;
+      $("cancelUploadsBtn").disabled=true;
+      if(!queuePaused&&!uploadQueue.length){
+        const all=Object.values(getUploadTasks()),failed=all.filter(t=>t.status==="failed").length;
+        setQueueMessage("Queue finished: "+all.filter(t=>t.status==="completed").length+" completed, "+failed+" failed.",failed>0);
+      }
+      renderUploadTasks();
     }
-
-    btn.disabled = false;
-    await loadEntries();
-
-    if (failed.length) {
-      const report =
-        failed.slice(0, 5).join(" | ") +
-        (failed.length > 5 ? ` | and ${failed.length - 5} more` : "");
-
-      msg(
-        "folderProgressText",
-        `Finished with ${failed.length} error(s). ${report}`,
-        true
-      );
-    } else {
-      msg(
-        "folderProgressText",
-        `Complete! ${completed} files uploaded ${publish ? "and published" : "as drafts"} from “${folderName}”.`
-      );
-
-      toast("Folder upload complete.");
+  }
+  function enqueueFiles(files) {
+    const selected=Array.from(files||[]);
+    if(!selected.length)return;
+    const first=selected[0].webkitRelativePath||selected[0].name;
+    const folderName=first.includes("/")?first.split("/")[0]:"Selected files";
+    const publish=$("folderPublished").checked;
+    const tasks=getUploadTasks();
+    let added=0;
+    selected.forEach(file=>{
+      if(file.size>50*1024*1024){saveUploadTask(taskId(file),{name:file.name,size:file.size,status:"failed",message:"Exceeds 50 MB per-file limit"});return;}
+      const id=taskId(file),prior=tasks[id];
+      if(prior&&prior.status==="completed")return;
+      if(!uploadQueue.some(x=>taskId(x.file)===id)){
+        uploadQueue.push({file,folderName,relative:file.webkitRelativePath||file.name,publish});
+        saveUploadTask(id,{name:file.name,size:file.size,status:"queued",message:"Waiting in upload queue"});
+        added++;
+      }
+    });
+    $("folderProgress").hidden=false;
+    setQueueMessage(added+" file(s) added to the queue. Uploads run one at a time; you can pause between files.");
+    if(added)runUploadQueue();
+  }
+  async function loadAssetLibrary() {
+    const host=$("adminAssetList");if(!host||!currentUser)return;
+    host.innerHTML='<p class="muted">Loading stored files…</p>';
+    const bucket=cfg.STORAGE_BUCKET||"hub-media",root=currentUser.id+"/";
+    const collected=[];
+    async function walk(prefix,depth=0){
+      if(depth>8)return;
+      const {data,error}=await db.storage.from(bucket).list(prefix,{limit:100,sortBy:{column:"name",order:"asc"}});
+      if(error)throw error;
+      for(const item of data||[]){
+        const path=prefix+item.name;
+        if(item.id===null)await walk(path+"/",depth+1);
+        else collected.push({name:item.name,path,metadata:item.metadata||{}});
+      }
     }
+    try{
+      await walk(root);
+      const q=($("assetSearch").value||"").toLowerCase().trim();
+      const filtered=collected.filter(x=>x.path.toLowerCase().includes(q));
+      host.innerHTML=filtered.length?filtered.map(x=>{
+        const url=db.storage.from(bucket).getPublicUrl(x.path).data.publicUrl;
+        return '<article class="admin-asset-row"><div><b>'+esc(x.name)+'</b><small>'+esc(x.path)+' · '+(((x.metadata.size||0)/1048576).toFixed(2))+' MB</small></div><div class="entry-actions"><button type="button" data-copy-asset="'+esc(url)+'">Copy link</button><button type="button" class="danger" data-delete-asset="'+esc(x.path)+'">Delete</button></div></article>';
+      }).join(""):'<p class="muted">No uploaded files found for this account.</p>';
+      $("assetCount").textContent=filtered.length+" files";
+    }catch(error){host.textContent="Could not load storage: "+error.message;}
+  }
+  async function deleteAsset(path) {
+    const bucket=cfg.STORAGE_BUCKET||"hub-media",url=db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+    const [entryResult,profileResult]=await Promise.all([
+      db.from("hub_entries").select("id,title").or("file_url.eq."+url+",cover_url.eq."+url).limit(1),
+      db.from("hub_profile").select("id").eq("profile_photo_url",url).limit(1)
+    ]);
+    if(entryResult.error)throw entryResult.error;
+    if(profileResult.error)throw profileResult.error;
+    if((entryResult.data||[]).length||(profileResult.data||[]).length)throw new Error("This file is attached to published content or your profile. Remove or replace that attachment first.");
+    if(!confirm("Permanently delete "+path+" from storage?"))return;
+    const {error}=await db.storage.from(bucket).remove([path]);
+    if(error)throw error;
+    toast("File deleted from storage.");
+    await loadAssetLibrary();
+  }
+  async function uploadWholeFolder() {
+    const picker=$("folderInput");
+    enqueueFiles(picker.files);
+    picker.value="";
   }
 
   async function loadEntries() {

@@ -2,7 +2,9 @@
   const $ = id => document.getElementById(id), cfg = window.HUB_CONFIG || {};
   const API = String(cfg.MEDIA_API_URL || "").replace(/\/$/,""), PART = 32*1024*1024, SUPABASE_BUCKET = "media-corner-private";
   const STATE = "erics_media_corner_uploads_v1", TASKS = "erics_media_corner_tasks_v1";
+  const liveFiles = new Map();
   let db, user, files=[], folder="",category="all",viewMode="list";
+  // Keep selected File objects while this page remains open so Resume can continue without another picker.
   const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const sizeText = n => {if(!n)return "0 B";const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<4){n/=1024;i++;}return n.toFixed(i?1:0)+" "+u[i];};
   const say = (s,bad=false) => {$("mc-status").textContent=s;$("mc-status").style.color=bad?"#ff9da9":"";};
@@ -289,6 +291,7 @@
   }
   async function uploadSelection(input){
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
+    selected.forEach(file=>liveFiles.set((($("mc-storage-provider")?.value||"r2")==="supabase"?"supabase|":"")+fileId(file),{file,relative:file.webkitRelativePath||file.name}));
     const provider=$("mc-storage-provider")?.value||"r2";
     const concurrency=Math.min(provider==="supabase"?3:2,selected.length);let next=0,done=0,failed=0;
     say("Uploading "+selected.length+" file(s) to "+(provider==="supabase"?"Supabase Storage":"Cloudflare R2")+" with up to "+concurrency+" simultaneous transfers…");
@@ -369,6 +372,19 @@
         delete states[id];setStates(states);
       }
       delete all[id];localStorage.setItem(TASKS,JSON.stringify(all));renderTransfers();return;
+    }
+    const cached=liveFiles.get(id);
+    if(cached){
+      const provider=id.startsWith("supabase|")?"supabase":"r2";
+      $("mc-storage-provider").value=provider;
+      $("mc-queue").hidden=false;
+      say("Continuing "+cached.file.name+" from its last saved upload part…");
+      const ok=provider==="supabase"
+        ?await uploadSupabaseFile(cached.file,cached.relative,0,1)
+        :await uploadFile(cached.file,cached.relative,0,1);
+      say(ok?"Upload resumed and completed successfully.":"Upload paused or failed. You can try Resume again.",!ok);
+      await refresh();renderTransfers();
+      return;
     }
     const picker=$("mc-files");if(id.startsWith("supabase|"))$("mc-storage-provider").value="supabase";picker.dataset.resumeId=id;picker.click();
     } catch(err) { say("Transfer action failed: "+(err.message||err),true); }

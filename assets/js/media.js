@@ -62,7 +62,7 @@
     const dirs=Array.from(prefixes).filter(p=>p!==folder).sort();
     let html="";
     dirs.forEach(p=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">📁</span><div class="mc-file-info"><strong>'+esc(p.split("/").pop())+'</strong><small>Folder</small></div></div><div class="mc-file-actions"><button data-open-folder="'+esc(p)+'">Open</button><button data-rename-folder="'+esc(p)+'">Rename</button><button data-move-folder="'+esc(p)+'">Move</button></div></article>';});
-    direct.forEach(f=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">'+icon(mimeOf(f))+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(mimeOf(f))+' · '+sizeText(Number(f.size_bytes))+(f.folder_path?' · '+esc(f.folder_path):'')+(f.is_published?' · PUBLIC ON HOMEPAGE':'')+'</small></div></div><div class="mc-file-actions"><button data-open-file="'+f.id+'">Open</button><button data-download="'+f.id+'">Download</button><button data-publish="'+f.id+'">'+(f.is_published?'Unpublish':'Publish to homepage')+'</button><button data-rename="'+f.id+'">Rename</button><button data-move="'+f.id+'">Move</button><button class="danger" data-delete="'+f.id+'">Delete</button></div></article>';});
+    direct.forEach(f=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">'+icon(mimeOf(f))+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(mimeOf(f))+' · '+sizeText(Number(f.size_bytes))+(f.folder_path?' · '+esc(f.folder_path):'')+'</small></div></div><div class="mc-file-actions"><button data-open-file="'+f.id+'">Open</button><button data-download="'+f.id+'">Download</button><button data-rename="'+f.id+'">Rename</button><button data-move="'+f.id+'">Move</button><button class="danger" data-delete="'+f.id+'">Delete</button></div></article>';});
     const list=$("mc-files-list");list.classList.toggle("mc-grid-mode",viewMode==="grid");list.innerHTML=html||'<p class="mc-empty">No files or folders found here.</p>';$("mc-item-count").textContent=direct.length+" items";
     let crumbs='<button data-crumb="">Home</button>';
     if(folder){const p=folder.split("/");p.forEach((x,i)=>{crumbs+=' / <button data-crumb="'+esc(p.slice(0,i+1).join("/"))+'">'+esc(x)+'</button>';});}
@@ -169,7 +169,7 @@
       try{await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)}),signal:controller.signal});}
       catch(error){if(error.message.includes("completed upload was removed")){delete states[id];setStates(states);}throw error;}
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
-      const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:mimeOf(f),size_bytes:f.size,last_modified:f.lastModified});
+      const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:mimeOf(f),size_bytes:f.size,last_modified:f.lastModified,is_published:false,public_title:null,public_description:null});
       delete states[id];setStates(states);if(saved.error){await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key})}).catch(()=>{});throw saved.error;}label.textContent="✓ Complete — uploaded successfully";bar.value=100;bar.hidden=true;row.classList.add("mc-queue-complete");row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Upload finished successfully",100);transferNotice("Upload complete",f.name);return true;
     }catch(e){
       if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled. Completed parts are saved; select this same file later to resume.";row.dataset.active="false";cancel.textContent="Cancelled";cancel.disabled=true;}
@@ -189,23 +189,6 @@
     if(action==="delete"){if(!confirm("Permanently delete "+f.name+"?"))return;await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:f.object_key})});const r=await db.from("hub_private_files").delete().eq("id",id);if(r.error)throw r.error;}
     if(action==="rename"){const n=prompt("New file name:",f.name);if(!n||!n.trim())return;const r=await db.from("hub_private_files").update({name:n.trim(),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}
     if(action==="move"){const p=prompt("Destination folder path (blank for root):",f.folder_path||"");if(p===null)return;const r=await db.from("hub_private_files").update({folder_path:p.replace(/^\/+|\/+$/g,""),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}
-    await refresh();
-  }
-  async function togglePublish(id){
-    const f=files.find(x=>x.id===id);if(!f)return;
-    if(f.is_published){
-      if(!confirm("Remove "+(f.public_title||f.name)+" from the public homepage? The file will remain in your private library."))return;
-      const r=await db.from("hub_private_files").update({is_published:false,updated_at:new Date().toISOString()}).eq("id",id);
-      if(r.error)throw r.error;
-      say("File unpublished. It remains private in Media Corner.");
-    }else{
-      const title=prompt("Title visitors will see:",f.name);if(title===null)return;
-      if(!title.trim())throw Error("A public title is required.");
-      const description=prompt("Short description (optional):","")||"";
-      const r=await db.from("hub_private_files").update({is_published:true,public_title:title.trim(),public_description:description.trim(),updated_at:new Date().toISOString()}).eq("id",id);
-      if(r.error)throw r.error;
-      say("Published to the homepage. Visitors can now view this file.");
-    }
     await refresh();
   }
   async function folderChange(path,action){
@@ -308,7 +291,6 @@
     else if(b.dataset.moveFolder!==undefined)await folderChange(b.dataset.moveFolder,"move");
     else if(b.dataset.crumb!==undefined){folder=b.dataset.crumb;render();}
     else if(b.dataset.openFile||b.dataset.download){const f=files.find(x=>x.id===(b.dataset.openFile||b.dataset.download));if(f)await openFile(f,!!b.dataset.download);}
-    else if(b.dataset.publish)await togglePublish(b.dataset.publish);
     else if(b.dataset.delete)await changeFile(b.dataset.delete,"delete");
     else if(b.dataset.rename)await changeFile(b.dataset.rename,"rename");
     else if(b.dataset.move)await changeFile(b.dataset.move,"move");

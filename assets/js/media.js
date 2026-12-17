@@ -79,8 +79,36 @@
     else{window.open(url,"_blank","noopener");return;}
     p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"center"});
   }
+  const NOTIFY_PREF = "erics_media_corner_notifications_enabled_v1";
+  function notificationsWanted(){
+    try{return localStorage.getItem(NOTIFY_PREF)==="true";}catch{return false;}
+  }
+  function saveNotificationPreference(enabled){
+    try{localStorage.setItem(NOTIFY_PREF,enabled?"true":"false");}catch{}
+  }
+  function syncNotificationControl(){
+    const button=$("mc-enable-notifications");
+    if(!button)return;
+    if(!("Notification" in window)){button.textContent="Notifications unsupported";button.disabled=true;return;}
+    if(Notification.permission==="granted"){
+      // A granted browser permission is persistent. Remember it locally so the UI
+      // continues to show the enabled state on every visit.
+      saveNotificationPreference(true);
+      button.textContent="✓ Notifications enabled";
+      button.disabled=false;
+      button.setAttribute("aria-pressed","true");
+    }else if(Notification.permission==="denied"){
+      button.textContent="Notifications blocked in browser";
+      button.disabled=false;
+      button.setAttribute("aria-pressed","false");
+    }else{
+      button.textContent=notificationsWanted()?"Enable notifications again":"Enable notifications";
+      button.disabled=false;
+      button.setAttribute("aria-pressed","false");
+    }
+  }
   function transferNotice(title,body){
-    if("Notification" in window && Notification.permission==="granted"){
+    if("Notification" in window && Notification.permission==="granted" && notificationsWanted()){
       try{new Notification(title,{body,icon:"favicon.svg"});}catch{}
     }
   }
@@ -187,7 +215,34 @@
   }
   async function init(){
     const notify=$("mc-enable-notifications");
-    if(notify)notify.addEventListener("click",async()=>{try{if(!("Notification" in window)){say("This browser does not support notifications. Try Chrome on Android.",true);return;}if(!window.isSecureContext){say("Notifications require a secure HTTPS page. Open the GitHub Pages HTTPS address.",true);return;}if(Notification.permission==="granted"){say("Notifications are already enabled for this browser.");notify.textContent="Notifications enabled";return;}if(Notification.permission==="denied"){say("Notifications are blocked in browser settings. Allow notifications for this site, then try again.",true);return;}notify.disabled=true;const permission=await Notification.requestPermission();say(permission==="granted"?"Notifications enabled for transfer completion.":"Notifications were not enabled. Check the browser permission prompt/settings.",permission!=="granted");if(permission==="granted")notify.textContent="Notifications enabled";}catch(error){say("Could not enable notifications: "+(error.message||"Browser permission error"),true);}finally{notify.disabled=false;}});
+    syncNotificationControl();
+    if(notify)notify.addEventListener("click",async()=>{
+      try{
+        if(!("Notification" in window)){say("This browser does not support notifications. Try Chrome on Android.",true);syncNotificationControl();return;}
+        if(!window.isSecureContext){say("Notifications require a secure HTTPS page. Open the GitHub Pages HTTPS address.",true);return;}
+        if(Notification.permission==="granted"){
+          saveNotificationPreference(true);
+          say("Notifications are enabled and this choice will be remembered on this device.");
+          syncNotificationControl();
+          return;
+        }
+        if(Notification.permission==="denied"){
+          saveNotificationPreference(false);
+          say("Notifications are blocked in browser settings. Allow notifications for this site, then try again.",true);
+          syncNotificationControl();
+          return;
+        }
+        notify.disabled=true;
+        const permission=await Notification.requestPermission();
+        const enabled=permission==="granted";
+        saveNotificationPreference(enabled);
+        say(enabled?"Notifications enabled. Your choice will be remembered on this device.":"Notifications were not enabled. Check the browser permission prompt/settings.",!enabled);
+      }catch(error){
+        say("Could not enable notifications: "+(error.message||"Browser permission error"),true);
+      }finally{
+        syncNotificationControl();
+      }
+    });
     if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY||!window.supabase)throw Error("Supabase configuration is missing.");
     createClient();
     const s=await db.auth.getSession();if(s.error)throw s.error;if(!s.data.session){$("mc-login").hidden=false;$("mc-app").hidden=true;return;}

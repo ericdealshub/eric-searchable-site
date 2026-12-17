@@ -52,33 +52,7 @@
             <label class="publish-toggle"><input id="published" type="checkbox" checked><span><b>Publish immediately</b><small>Turn this off to save as a private draft.</small></span></label>
             <button class="btn btn-primary" id="saveBtn" type="submit">Publish content →</button><p class="form-message" id="saveMessage"></p>
           </form>
-          <div class="folder-upload-panel">
-            <div class="card-heading"><div><p class="eyebrow">BULK UPLOAD</p><h2>Upload a complete folder</h2></div><span class="folder-symbol">▤</span></div>
-            <p class="muted">Choose a folder from your device. Its files and subfolder structure will be uploaded together. Each file will become a separate library item.</p>
-            <label class="folder-picker">Select folder<input id="folderInput" type="file" webkitdirectory directory multiple><input id="retryFileInput" type="file" hidden></label>
-            <div id="folderSelection" class="file-preview" hidden></div>
-            <label class="publish-toggle"><input id="folderPublished" type="checkbox" checked><span><b>Publish uploaded files</b><small>Turn off to upload them as private drafts.</small></span></label>
-            <button class="btn btn-primary" id="uploadFolderBtn" type="button" disabled>Upload folder contents →</button>
-            <div class="folder-progress" id="folderProgress" hidden><div class="progress-track"><span id="folderProgressBar"></span></div><p id="folderProgressText" class="form-message"></p></div>
-            <div class="admin-transfer-panel">
-              <div class="card-heading"><div><p class="eyebrow">TRANSFER CENTRE</p><h2>Upload manager</h2></div><span id="assetCount" class="muted">0 files</span></div>
-              <p class="muted">Track uploads, retry failed files after reselecting them, and pause the queue between files. Task history stays on this device after refresh.</p>
-              <div class="admin-transfer-controls">
-                <button class="btn btn-outline" id="pauseUploadsBtn" type="button" disabled>Pause queue</button>
-                <button class="btn btn-outline" id="resumeUploadsBtn" type="button">Resume queue</button>
-                <button class="btn btn-outline" id="cancelUploadsBtn" type="button" disabled>Stop queue</button>
-                <button class="btn btn-outline" id="clearUploadHistoryBtn" type="button">Clear history</button>
-              </div>
-              <div id="adminTransferList" class="admin-transfer-list"><p class="muted">No upload tasks yet.</p></div>
-            </div>
-            <div class="admin-asset-panel">
-              <div class="card-heading"><div><p class="eyebrow">STORAGE LIBRARY</p><h2>Manage uploaded files</h2></div><button class="btn btn-small btn-outline" id="refreshAssetsBtn" type="button">Refresh files</button></div>
-              <input id="assetSearch" type="search" placeholder="Search your uploaded files…" aria-label="Search uploaded files">
-              <div id="adminAssetList" class="admin-asset-list"><p class="muted">Sign in to view your files.</p></div>
-              <p class="tiny-note">Deleting is blocked when a file is still attached to your profile or a content entry.</p>
-            </div>
-            <p class="tiny-note">Files are uploaded individually while retaining their relative folder paths. Empty folders are not included by browser folder pickers. Current per-file limit: 50 MB.</p>
-          </div>
+
         </section>
         <section class="admin-card entries-card"><div class="card-heading"><div><p class="eyebrow">YOUR CONTENT</p><h2>Manage entries</h2></div><button class="btn btn-small btn-outline" id="refreshBtn">Refresh</button></div><div id="entriesList" class="entries-list"><p class="muted">Loading entries…</p></div></section>
       </div>

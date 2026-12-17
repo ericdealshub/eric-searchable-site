@@ -16,6 +16,8 @@ button,input,textarea,select{font:inherit}
 .main-nav a{text-decoration:none;color:#d0d5dd;font-size:13px}
 .main-nav a:hover,.main-nav .nav-admin{color:#fff}
 .main-nav .nav-admin{border:1px solid #475467;border-radius:9px;padding:8px 12px}
+.main-nav .nav-media-corner{display:inline-flex;align-items:center;gap:6px;padding:9px 13px;border:1px solid #7785ff;border-radius:10px;background:#5865f222;color:#fff;font-weight:700;box-shadow:0 0 0 3px #5865f20d}
+.main-nav .nav-media-corner:hover{background:#5865f244;border-color:#aab3ff;color:#fff}
 .menu-toggle{display:none;background:none;border:0;color:white;font-size:25px}
 
 .hero{min-height:610px;padding:90px max(8vw,24px) 70px;display:grid;grid-template-columns:1.05fr .95fr;align-items:center;gap:40px;background:radial-gradient(ellipse at 78% 40%,#e5eaff 0,transparent 39%),linear-gradient(125deg,#f8faff,#fff 65%)}

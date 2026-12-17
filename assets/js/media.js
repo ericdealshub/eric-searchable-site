@@ -197,6 +197,7 @@
   }
   async function uploadSelection(input){
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
+    const provider=$("mc-storage-provider")?.value||"r2";
     const concurrency=Math.min(3,selected.length);let next=0,done=0,failed=0;
     say("Uploading "+selected.length+" file(s) to "+(provider==="supabase"?"Supabase Storage":"Cloudflare R2")+" with up to "+concurrency+" simultaneous transfers…");
     async function worker(){while(true){const index=next++;if(index>=selected.length)return;const file=selected[index];const ok=provider==="supabase"?await uploadSupabaseFile(file,file.webkitRelativePath||file.name,index,selected.length):await uploadFile(file,file.webkitRelativePath||file.name,index,selected.length);if(ok)done++;else failed++;}}
@@ -255,7 +256,7 @@
   }
   $("mc-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{createClient();const r=await db.auth.signInWithPassword({email:$("mc-email").value.trim(),password:$("mc-password").value});if(r.error)throw r.error;user=r.data.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;recoverTransferTasks();renderTransfers();await refresh();}catch(err){$("mc-login-message").textContent=err.message;}finally{b.disabled=false;}});
   window.addEventListener("beforeunload",e=>{if(document.querySelector('.mc-queue-item[data-active="true"]')){e.preventDefault();e.returnValue="Transfers may stop if you leave this page.";return e.returnValue;}});
-  $("mc-files").addEventListener("change",e=>{const resume=e.currentTarget.dataset.resumeId;delete e.currentTarget.dataset.resumeId;if(resume){const f=Array.from(e.currentTarget.files||[]).find(x=>fileId(x)===resume);if(!f){say("Select the exact same original file (same name, size and modified date) to resume.",true);e.currentTarget.value="";return;}}uploadSelection(e.currentTarget);});$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
+  $("mc-files").addEventListener("change",e=>{const resume=e.currentTarget.dataset.resumeId;delete e.currentTarget.dataset.resumeId;if(resume){const resumeKey=resume.startsWith("supabase|")?resume.slice(9):resume;const f=Array.from(e.currentTarget.files||[]).find(x=>fileId(x)===resumeKey);if(!f){say("Select the exact same original file (same name, size and modified date) to resume.",true);e.currentTarget.value="";return;}}uploadSelection(e.currentTarget);});$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
   $("mc-search").addEventListener("input",render);
   $("mc-sort").addEventListener("change",render);
   $("mc-list-view").addEventListener("click",()=>{viewMode="list";$("mc-list-view").classList.add("active");$("mc-grid-view").classList.remove("active");render();});
@@ -277,7 +278,7 @@
       }
       delete all[id];localStorage.setItem(TASKS,JSON.stringify(all));renderTransfers();return;
     }
-    const picker=$("mc-files");picker.dataset.resumeId=id;picker.click();
+    const picker=$("mc-files");if(id.startsWith("supabase|"))$("mc-storage-provider").value="supabase";picker.dataset.resumeId=id;picker.click();
     } catch(err) { say("Transfer action failed: "+(err.message||err),true); }
     finally { b.disabled=false; }
   });

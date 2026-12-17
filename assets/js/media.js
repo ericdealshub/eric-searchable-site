@@ -51,7 +51,7 @@
     return map[ext]||f.mime_type||"application/octet-stream";
   }
   function render(){
-    const q=$("mc-search").value.toLowerCase().trim(),type=category==="all"?$("mc-type").value:category;
+    const q=$("mc-search").value.toLowerCase().trim(),type=category;
     const inFolder=f=>!folder||f.folder_path===folder||f.folder_path.startsWith(folder+"/");
     const filtered=files.filter(f=>inFolder(f)&&(f.name+" "+f.folder_path).toLowerCase().includes(q)&&
       (type==="all"||(type==="document"?!/^(audio|video|image)\//.test(mimeOf(f)):mimeOf(f).startsWith(type+"/"))));
@@ -187,7 +187,7 @@
   }
   async function init(){
     const notify=$("mc-enable-notifications");
-    if(notify)notify.addEventListener("click",async()=>{if(!("Notification" in window)){say("This browser does not support notifications.",true);return;}const permission=await Notification.requestPermission();say(permission==="granted"?"Notifications enabled for transfer completion.":"Notifications were not enabled.",permission!=="granted");});
+    if(notify)notify.addEventListener("click",async()=>{try{if(!("Notification" in window)){say("This browser does not support notifications. Try Chrome on Android.",true);return;}if(!window.isSecureContext){say("Notifications require a secure HTTPS page. Open the GitHub Pages HTTPS address.",true);return;}if(Notification.permission==="granted"){say("Notifications are already enabled for this browser.");notify.textContent="Notifications enabled";return;}if(Notification.permission==="denied"){say("Notifications are blocked in browser settings. Allow notifications for this site, then try again.",true);return;}notify.disabled=true;const permission=await Notification.requestPermission();say(permission==="granted"?"Notifications enabled for transfer completion.":"Notifications were not enabled. Check the browser permission prompt/settings.",permission!=="granted");if(permission==="granted")notify.textContent="Notifications enabled";}catch(error){say("Could not enable notifications: "+(error.message||"Browser permission error"),true);}finally{notify.disabled=false;}});
     if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY||!window.supabase)throw Error("Supabase configuration is missing.");
     createClient();
     const s=await db.auth.getSession();if(s.error)throw s.error;if(!s.data.session){$("mc-login").hidden=false;$("mc-app").hidden=true;return;}
@@ -196,7 +196,7 @@
   $("mc-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{createClient();const r=await db.auth.signInWithPassword({email:$("mc-email").value.trim(),password:$("mc-password").value});if(r.error)throw r.error;user=r.data.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;recoverTransferTasks();renderTransfers();await refresh();}catch(err){$("mc-login-message").textContent=err.message;}finally{b.disabled=false;}});
   window.addEventListener("beforeunload",e=>{if(document.querySelector('.mc-queue-item[data-active="true"]')){e.preventDefault();e.returnValue="Transfers may stop if you leave this page.";return e.returnValue;}});
   $("mc-files").addEventListener("change",e=>{const resume=e.currentTarget.dataset.resumeId;delete e.currentTarget.dataset.resumeId;if(resume){const f=Array.from(e.currentTarget.files||[]).find(x=>fileId(x)===resume);if(!f){say("Select the exact same original file (same name, size and modified date) to resume.",true);e.currentTarget.value="";return;}}uploadSelection(e.currentTarget);});$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
-  $("mc-search").addEventListener("input",render);$("mc-type").addEventListener("change",render);
+  $("mc-search").addEventListener("input",render);
   $("mc-sort").addEventListener("change",render);
   $("mc-list-view").addEventListener("click",()=>{viewMode="list";$("mc-list-view").classList.add("active");$("mc-grid-view").classList.remove("active");render();});
   $("mc-grid-view").addEventListener("click",()=>{viewMode="grid";$("mc-grid-view").classList.add("active");$("mc-list-view").classList.remove("active");render();});

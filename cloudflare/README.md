@@ -49,7 +49,7 @@ Run `media-corner-setup.sql` in the SQL Editor of the existing Supabase project.
 
 - Multipart uploads use 32 MiB parts. Parts are uploaded sequentially and retried up to three times.
 - Upload IDs and completed-part ETags are saved in browser local storage. If a transfer is interrupted, reselect the same file (same name, size and last-modified time) to resume it.
-- R2 supports multipart objects up to 4.995 TiB and up to 10,000 parts. This implementation is configured for files above 6 GB.
+- R2's platform maximum is 4.995 TiB, but this implementation uses 32 MiB parts and a 10,000-part limit, so its configured per-object ceiling is approximately 312.5 GiB. Files above 6 GB are supported by the multipart design; the separate 10 GB per-user quota is the practical limit for this free-only setup.
 - The configured per-user storage ceiling is 10 GB to stay within the R2 free storage allowance. It is a safety ceiling, not a promise that every other Cloudflare operation or account service will always remain free.
 - R2 free allowance: 10 GB-month Standard storage, 1 million Class A operations, 10 million Class B operations and no internet egress fee. Above the free storage allowance, Standard storage is charged per GB-month. A 100 GB library is not free.
 - Folder names and hierarchy are stored in the private Supabase metadata table; the underlying R2 object key is opaque and never publicly exposed.

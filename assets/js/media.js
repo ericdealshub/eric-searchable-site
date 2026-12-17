@@ -191,6 +191,7 @@
   $("mc-grid-view").addEventListener("click",()=>{viewMode="grid";$("mc-grid-view").classList.add("active");$("mc-list-view").classList.remove("active");render();});
   document.querySelector(".mc-sidebar").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;category=b.dataset.category;folder="";document.querySelectorAll(".mc-side-link").forEach(x=>x.classList.toggle("active",x===b));render();});$("mc-refresh").addEventListener("click",()=>refresh().catch(e=>say(e.message,true)));
   $("mc-logout").addEventListener("click",async()=>{await db.auth.signOut();location.reload();});
+  $("mc-player").addEventListener("click",async e=>{const b=e.target.closest("[data-preview-download]");if(!b)return;const f=files.find(x=>x.id===b.dataset.previewDownload);if(f)try{await openFile(f,true);}catch(err){say(err.message,true);}});
   $("mc-files-list").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;try{
     if(b.dataset.previewDownload){const f=files.find(x=>x.id===b.dataset.previewDownload);if(f)await openFile(f,true);}
     else if(b.dataset.openFolder!==undefined)await folderChange(b.dataset.openFolder,"open");

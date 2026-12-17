@@ -35,13 +35,13 @@
     const inFolder=f=>!folder||f.folder_path===folder||f.folder_path.startsWith(folder+"/");
     const filtered=files.filter(f=>inFolder(f)&&(f.name+" "+f.folder_path).toLowerCase().includes(q)&&
       (type==="all"||(type==="document"?!/^(audio|video|image)\//.test(f.mime_type):f.mime_type.startsWith(type+"/"))));
-    const direct=filtered.filter(f=>(f.folder_path||"")===folder);
+    const direct=filtered.filter(f=>q||(f.folder_path||"")===folder);
     const prefixes=new Set();
     filtered.forEach(f=>{const p=(f.folder_path||"").split("/").filter(Boolean);const start=folder?folder.split("/").length:0;if(p.length>start)prefixes.add(p.slice(0,start+1).join("/"));});
     const dirs=Array.from(prefixes).filter(p=>p!==folder).sort();
     let html="";
     dirs.forEach(p=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">📁</span><div class="mc-file-info"><strong>'+esc(p.split("/").pop())+'</strong><small>Folder</small></div></div><div class="mc-file-actions"><button data-open-folder="'+esc(p)+'">Open</button><button data-rename-folder="'+esc(p)+'">Rename</button><button data-move-folder="'+esc(p)+'">Move</button></div></article>';});
-    direct.forEach(f=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">'+icon(f.mime_type)+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(f.mime_type)+' · '+sizeText(Number(f.size_bytes))+'</small></div></div><div class="mc-file-actions"><button data-open-file="'+f.id+'">Open</button><button data-download="'+f.id+'">Download</button><button data-rename="'+f.id+'">Rename</button><button data-move="'+f.id+'">Move</button><button class="danger" data-delete="'+f.id+'">Delete</button></div></article>';});
+    direct.forEach(f=>{html+='<article class="mc-file"><div class="mc-file-main"><span class="mc-file-icon">'+icon(f.mime_type)+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(f.mime_type)+' · '+sizeText(Number(f.size_bytes))+(f.folder_path?' · '+esc(f.folder_path):'')+'</small></div></div><div class="mc-file-actions"><button data-open-file="'+f.id+'">Open</button><button data-download="'+f.id+'">Download</button><button data-rename="'+f.id+'">Rename</button><button data-move="'+f.id+'">Move</button><button class="danger" data-delete="'+f.id+'">Delete</button></div></article>';});
     $("mc-files-list").innerHTML=html||'<p class="mc-empty">No files or folders found here.</p>';
     let crumbs='<button data-crumb="">Home</button>';
     if(folder){const p=folder.split("/");p.forEach((x,i)=>{crumbs+=' / <button data-crumb="'+esc(p.slice(0,i+1).join("/"))+'">'+esc(x)+'</button>';});}
@@ -95,7 +95,7 @@
   async function folderChange(path,action){
     if(action==="open"){folder=path;render();return;}
     const name=path.split("/").pop(),parent=path.split("/").slice(0,-1).join("/");
-    const next=prompt(action==="rename"?"New folder name":"Move folder to path",action==="rename"?name:parent);if(next===null||!next.trim())return;
+    const next=prompt(action==="rename"?"New folder name":"Move folder to path",action==="rename"?name:parent);if(next===null||(action==="rename"&&!next.trim()))return;
     const rows=files.filter(f=>f.folder_path===path||f.folder_path.startsWith(path+"/"));
     for(const f of rows){const suffix=f.folder_path.slice(path.length).replace(/^\//,"");const newPath=action==="rename"?[parent,next.trim(),suffix].filter(Boolean).join("/"): [next.trim(),suffix].filter(Boolean).join("/");const r=await db.from("hub_private_files").update({folder_path:newPath,updated_at:new Date().toISOString()}).eq("id",f.id);if(r.error)throw r.error;}
     await refresh();

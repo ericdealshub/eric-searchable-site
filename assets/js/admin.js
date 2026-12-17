@@ -69,6 +69,8 @@
     $("dashboard").hidden = false;
     loadEntries();
     loadProfileEditor();
+    renderUploadTasks();
+    loadAssetLibrary();
   }
 
   function reset() {
@@ -682,6 +684,35 @@
   });
 
   $("uploadFolderBtn").addEventListener("click", uploadWholeFolder);
+  $("file").addEventListener("change",()=>{const f=$("file").files[0];if(f)enqueueFiles([f]);});
+  $("cover").addEventListener("change",()=>{const f=$("cover").files[0];if(f)enqueueFiles([f]);});
+  $("pauseUploadsBtn").addEventListener("click",()=>{queuePaused=true;uploadQueue.forEach(x=>saveUploadTask(taskId(x.file),{status:"paused",message:"Paused by administrator"}));setQueueMessage("Queue paused. Current file finishes before pausing.");});
+  $("resumeUploadsBtn").addEventListener("click",()=>{queuePaused=false;runUploadQueue();});
+  $("cancelUploadsBtn").addEventListener("click",()=>{queuePaused=true;const remaining=uploadQueue.splice(0);remaining.forEach(x=>saveUploadTask(taskId(x.file),{status:"paused",message:"Stopped before upload; reselect to retry"}));setQueueMessage("Remaining queued files were stopped. Completed uploads are unchanged.");renderUploadTasks();});
+  $("clearUploadHistoryBtn").addEventListener("click",()=>{if(!confirm("Clear completed and failed upload history on this device? This does not delete uploaded files."))return;const all=getUploadTasks();Object.keys(all).forEach(id=>{if(all[id].status!=="uploading")delete all[id];});localStorage.setItem(ADMIN_TASKS_KEY,JSON.stringify(all));renderUploadTasks();});
+  $("adminTransferList").addEventListener("click",e=>{
+    const retry=e.target.closest("[data-retry-task]"),remove=e.target.closest("[data-remove-task]");
+    if(remove){const all=getUploadTasks();delete all[remove.dataset.removeTask];localStorage.setItem(ADMIN_TASKS_KEY,JSON.stringify(all));renderUploadTasks();return;}
+    if(retry){$("retryFileInput").dataset.retryId=retry.dataset.retryTask;$("retryFileInput").click();}
+  });
+  $("retryFileInput").addEventListener("change",e=>{
+    const id=e.currentTarget.dataset.retryId;delete e.currentTarget.dataset.retryId;
+    const file=Array.from(e.currentTarget.files||[])[0];e.currentTarget.value="";
+    if(!file)return;
+    if(taskId(file)!==id){toast("Select the exact same file (name, size and modified date) to retry.");return;}
+    const old=getUploadTasks()[id];saveUploadTask(id,{status:"queued",message:"Retry queued"});
+    enqueueFiles([file]);
+  });
+  $("refreshAssetsBtn").addEventListener("click",loadAssetLibrary);
+  $("assetSearch").addEventListener("input",loadAssetLibrary);
+  $("adminAssetList").addEventListener("click",async e=>{
+    const copy=e.target.closest("[data-copy-asset]"),del=e.target.closest("[data-delete-asset]");
+    try{
+      if(copy){await navigator.clipboard.writeText(copy.dataset.copyAsset);toast("File link copied.");}
+      if(del)await deleteAsset(del.dataset.deleteAsset);
+    }catch(error){toast(error.message||"Storage action failed.");}
+  });
+  renderUploadTasks();
 
   // Restore an existing signed-in session.
   if (ready) {

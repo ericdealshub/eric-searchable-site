@@ -16,7 +16,7 @@ export default {async fetch(request,env){
   const id=url.pathname.slice("/public/".length);
   if(!/^[0-9a-f-]{36}$/i.test(id))return new Response("File not found.",{status:404});
   const base=env.SUPABASE_URL.endsWith("/")?env.SUPABASE_URL.slice(0,-1):env.SUPABASE_URL;
-  const lookup=await fetch(base+"/rest/v1/hub_private_files?select=user_id,object_key,mime_type,name& id=eq."+encodeURIComponent(id)+"&is_published=eq.true",{headers:{apikey:env.SUPABASE_ANON_KEY}});
+  const lookup=await fetch(base+"/rest/v1/hub_private_files?select=user_id,object_key,mime_type,name&id=eq."+encodeURIComponent(id)+"&is_published=eq.true",{headers:{apikey:env.SUPABASE_ANON_KEY}});
   if(!lookup.ok)return new Response("Published file unavailable.",{status:502});
   const rows=await lookup.json(),file=rows[0];
   if(!file||!safeKey(file.object_key,file.user_id))return new Response("File not found.",{status:404});

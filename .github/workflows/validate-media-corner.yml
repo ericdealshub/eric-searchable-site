@@ -1,7 +1,7 @@
 name: Validate Media Corner JavaScript
 on:
   push:
-    branches: [feature/erics-media-corner]
+    branches: [main, feature/erics-media-corner]
   pull_request:
     branches: [main]
 jobs:

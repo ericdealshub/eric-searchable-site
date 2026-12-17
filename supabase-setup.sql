@@ -95,6 +95,11 @@ for delete to authenticated using (
   exists (select 1 from public.hub_admins a where a.user_id = auth.uid())
 );
 
+-- Data API table privileges: GRANTs determine which operations a role may call;
+-- the RLS policies above still restrict writes to rows owned by registered admins.
+grant select on table public.hub_entries to anon;
+grant select, insert, update, delete on table public.hub_entries to authenticated;
+
 -- Storage bucket: public read, administrator-only upload/update/delete.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (

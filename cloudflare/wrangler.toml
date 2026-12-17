@@ -1,0 +1,13 @@
+name = "erics-media-corner"
+main = "worker.js"
+compatibility_date = "2026-12-17"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "erics-media-corner"
+
+[vars]
+SUPABASE_URL = "https://uftqzgbcpqjeyphpvjed.supabase.co"
+SITE_ORIGIN = "https://ericdealshub.github.io"
+MAX_STORAGE_BYTES = "10000000000"
+UPLOAD_PART_BYTES = "33554432"

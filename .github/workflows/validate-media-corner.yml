@@ -1,0 +1,20 @@
+name: Validate Media Corner JavaScript
+on:
+  push:
+    branches: [feature/erics-media-corner]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Media Corner frontend
+        run: node --check assets/js/media.js
+      - name: Check Cloudflare Worker
+        run: node --check cloudflare/worker.js
+      - name: Check existing Supabase config
+        run: node --check assets/js/config.js

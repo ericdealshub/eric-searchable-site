@@ -1,0 +1,76 @@
+const DEFAULT_QUOTA=10*1000**3,DEFAULT_PART=32*1024**2,MAX_OBJECT_BYTES=DEFAULT_PART*10000;
+const cors=origin=>({"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Authorization,Content-Type,X-Upload-Key,X-Upload-Id,X-Part-Number","Access-Control-Max-Age":"86400","Vary":"Origin"});
+const json=(data,status,origin)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8",...cors(origin)}});
+const enc=s=>new TextEncoder().encode(s);
+const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).split("+").join("-").split("/").join("_").replace(/=+$/,"");
+async function sign(value,secret){const k=await crypto.subtle.importKey("raw",enc(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return b64(await crypto.subtle.sign("HMAC",k,enc(value)));}
+async function validToken(token,secret){try{const pair=token.split(".");if(pair.length!==2||!secret||await sign(pair[0],secret)!==pair[1])return null;let raw=pair[0].split("-").join("+").split("_").join("/");while(raw.length%4)raw+="=";const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw),c=>c.charCodeAt(0))));return data.exp>=Math.floor(Date.now()/1000)?data:null;}catch{return null;}}
+const safeKey=(key,uid)=>typeof key==="string"&&key.startsWith(uid+"/")&&!key.includes("..");
+async function requireAdmin(request,env){const h=request.headers.get("Authorization")||"";if(!h.startsWith("Bearer "))throw Error("Sign in again to continue.");const jwt=h.slice(7),base=env.SUPABASE_URL.endsWith("/")?env.SUPABASE_URL.slice(0,-1):env.SUPABASE_URL;const u=await fetch(base+"/auth/v1/user",{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:"Bearer "+jwt}});if(!u.ok)throw Error("Your sign-in session is invalid or expired.");const user=await u.json();const a=await fetch(base+"/rest/v1/hub_admins?select=user_id&user_id=eq."+encodeURIComponent(user.id),{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:"Bearer "+jwt}});if(!a.ok||!(await a.json()).length)throw Error("Access denied: administrator verification failed.");return user;}
+async function usage(bucket,uid){let cursor,total=0;do{const page=await bucket.list({prefix:uid+"/",limit:1000,cursor});for(const o of page.objects)total+=o.size||0;cursor=page.truncated?page.cursor:undefined;}while(cursor);return total;}
+export default {async fetch(request,env){
+ const allowed=env.SITE_ORIGIN||"https://ericdealshub.github.io",url=new URL(request.url),origin=request.headers.get("Origin")||"";
+ if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors(allowed)});
+ if(url.pathname==="/download"&&request.method==="GET"){
+  const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET),key=url.searchParams.get("key")||"";
+  if(!t||!safeKey(key,t.uid)||t.key!==key)return new Response("Link expired or invalid.",{status:403});
+  const full=await env.MEDIA_BUCKET.head(key);if(!full)return new Response("File not found.",{status:404});
+  let range=null,status=200;const rh=request.headers.get("Range");
+  if(rh){
+   if(!rh.startsWith("bytes="))return new Response("Invalid range.",{status:416,headers:{"Content-Range":"bytes */"+full.size,...cors(allowed)}});
+   const p=rh.slice(6).split("-");if(p.length!==2)return new Response("Invalid range.",{status:416});
+   let start=p[0]===""?null:Number(p[0]),end=p[1]===""?null:Number(p[1]);
+   if(start===null){const suffix=end||0;if(suffix<=0)return new Response("Invalid range.",{status:416});start=Math.max(0,full.size-suffix);end=full.size-1;}
+   else if(end===null||end>=full.size)end=full.size-1;
+   if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||start>=full.size||end<start)return new Response("Range not satisfiable.",{status:416,headers:{"Content-Range":"bytes */"+full.size,...cors(allowed)}});
+   range={offset:start,length:end-start+1};status=206;
+  }
+  const o=await env.MEDIA_BUCKET.get(key,range?{range}:{});if(!o)return new Response("File not found.",{status:404});
+  const h=new Headers(cors(allowed));o.writeHttpMetadata(h);h.set("ETag",o.httpEtag);h.set("Content-Length",String(range?range.length:o.size));h.set("Accept-Ranges","bytes");h.set("Cache-Control","private, no-store");h.set("Content-Disposition",url.searchParams.get("download")==="1"?"attachment":"inline");
+  if(range)h.set("Content-Range","bytes "+range.offset+"-"+(range.offset+range.length-1)+"/"+full.size);
+  return new Response(o.body,{status,headers:h});
+ }
+ if(origin!==allowed)return json({error:"Origin not allowed."},403,allowed);
+ try{
+  const user=await requireAdmin(request,env),uid=user.id;
+  if(request.method==="POST"&&url.pathname==="/api/init"){
+   const b=await request.json(),size=Number(b.size);
+   if(!Number.isSafeInteger(size)||size<1||size>MAX_OBJECT_BYTES)throw Error("Invalid file size. R2 multipart objects support up to 4.995 TiB.");
+   const quota=Number(env.MAX_STORAGE_BYTES||DEFAULT_QUOTA),used=await usage(env.MEDIA_BUCKET,uid);
+   if(used+size>quota)return json({error:"Free storage allowance reached. Delete files or increase the storage budget.",used,quota},413,allowed);
+   const key=uid+"/"+crypto.randomUUID(),mime=String(b.mimeType||"application/octet-stream").slice(0,160);
+   const up=await env.MEDIA_BUCKET.createMultipartUpload(key,{httpMetadata:{contentType:mime}});
+   return json({key,uploadId:up.uploadId,partSize:Number(env.UPLOAD_PART_BYTES||DEFAULT_PART),used,quota},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/part"){
+   const key=request.headers.get("X-Upload-Key")||"",id=request.headers.get("X-Upload-Id")||"",n=Number(request.headers.get("X-Part-Number"));
+   if(!safeKey(key,uid)||!id||!Number.isInteger(n)||n<1||n>10000)throw Error("Invalid multipart upload details.");
+   const data=await request.arrayBuffer();if(!data.byteLength||data.byteLength>64*1024*1024)throw Error("Upload part must be between 1 byte and 64 MB.");
+   const part=await env.MEDIA_BUCKET.resumeMultipartUpload(key,id).uploadPart(n,data);
+   return json({partNumber:n,etag:part.etag,size:data.byteLength},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/complete"){
+   const b=await request.json();if(!safeKey(b.key,uid)||!b.uploadId||!Array.isArray(b.parts)||!b.parts.length)throw Error("Invalid multipart completion request.");
+   let o;
+   try{o=await env.MEDIA_BUCKET.resumeMultipartUpload(b.key,b.uploadId).complete(b.parts.map(p=>({partNumber:Number(p.partNumber),etag:p.etag})));}
+   catch(error){o=await env.MEDIA_BUCKET.head(b.key);if(!o)throw error;}
+   const quota=Number(env.MAX_STORAGE_BYTES||DEFAULT_QUOTA),used=await usage(env.MEDIA_BUCKET,uid);
+   if(used>quota){await env.MEDIA_BUCKET.delete(b.key);return json({error:"Free storage allowance reached. The completed upload was removed to keep storage within the configured limit.",used,quota},413,allowed);}
+   return json({key:b.key,size:o.size,etag:o.etag||null,used,quota},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/abort"){
+   const b=await request.json();if(!safeKey(b.key,uid)||!b.uploadId)throw Error("Invalid abort request.");
+   await env.MEDIA_BUCKET.resumeMultipartUpload(b.key,b.uploadId).abort();return json({ok:true},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/delete"){
+   const b=await request.json();if(!safeKey(b.key,uid))throw Error("Invalid file key.");
+   await env.MEDIA_BUCKET.delete(b.key);return json({ok:true},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/download-token"){
+   const b=await request.json();if(!safeKey(b.key,uid)||!(await env.MEDIA_BUCKET.head(b.key)))throw Error("File not found.");
+   const p=b64(enc(JSON.stringify({uid,key:b.key,exp:Math.floor(Date.now()/1000)+86400}))),t=p+"."+await sign(p,env.DOWNLOAD_SECRET);
+   return json({url:url.origin+"/download?key="+encodeURIComponent(b.key)+"&token="+encodeURIComponent(t),expiresIn:86400},200,allowed);
+  }
+  return json({error:"Endpoint not found."},404,allowed);
+ }catch(e){return json({error:e.message||"Storage request failed."},400,allowed);}
+}};

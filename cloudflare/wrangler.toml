@@ -7,6 +7,7 @@ binding = "MEDIA_BUCKET"
 bucket_name = "erics-media-corner"
 
 [vars]
+SUPABASE_URL = "https://uftqzgbcpqjeyphpvjed.supabase.co"
 SITE_ORIGIN = "https://ericdealshub.github.io"
 MAX_STORAGE_BYTES = "10737418240"
 UPLOAD_PART_BYTES = "33554432"

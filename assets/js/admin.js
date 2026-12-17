@@ -69,6 +69,9 @@
     $("dashboard").hidden = false;
     loadEntries();
     loadProfileEditor();
+    const recovered=getUploadTasks();
+    Object.values(recovered).forEach(t=>{if(t.status==="uploading"){t.status="paused";t.message="Page refreshed. Reselect the original file to retry.";}});
+    localStorage.setItem(ADMIN_TASKS_KEY,JSON.stringify(recovered));
     renderUploadTasks();
     loadAssetLibrary();
   }
@@ -379,12 +382,15 @@
   async function deleteAsset(path) {
     const bucket=cfg.STORAGE_BUCKET||"hub-media",url=db.storage.from(bucket).getPublicUrl(path).data.publicUrl;
     const [entryResult,profileResult]=await Promise.all([
-      db.from("hub_entries").select("id,title").or("file_url.eq."+url+",cover_url.eq."+url).limit(1),
-      db.from("hub_profile").select("id").eq("profile_photo_url",url).limit(1)
+      db.from("hub_entries").select("id,title,file_url,cover_url"),
+      db.from("hub_profile").select("id,profile_photo_url,qualification_docs").eq("id",1).maybeSingle()
     ]);
     if(entryResult.error)throw entryResult.error;
     if(profileResult.error)throw profileResult.error;
-    if((entryResult.data||[]).length||(profileResult.data||[]).length)throw new Error("This file is attached to published content or your profile. Remove or replace that attachment first.");
+    const referenced=(entryResult.data||[]).some(x=>x.file_url===url||x.cover_url===url);
+    const profile=profileResult.data||{};
+    const profileReferenced=profile.profile_photo_url===url||(profile.qualification_docs||[]).some(x=>x.url===url);
+    if(referenced||profileReferenced)throw new Error("This file is attached to content, a qualification, or your profile. Remove or replace that attachment first.");
     if(!confirm("Permanently delete "+path+" from storage?"))return;
     const {error}=await db.storage.from(bucket).remove([path]);
     if(error)throw error;
@@ -684,8 +690,6 @@
   });
 
   $("uploadFolderBtn").addEventListener("click", uploadWholeFolder);
-  $("file").addEventListener("change",()=>{const f=$("file").files[0];if(f)enqueueFiles([f]);});
-  $("cover").addEventListener("change",()=>{const f=$("cover").files[0];if(f)enqueueFiles([f]);});
   $("pauseUploadsBtn").addEventListener("click",()=>{queuePaused=true;uploadQueue.forEach(x=>saveUploadTask(taskId(x.file),{status:"paused",message:"Paused by administrator"}));setQueueMessage("Queue paused. Current file finishes before pausing.");});
   $("resumeUploadsBtn").addEventListener("click",()=>{queuePaused=false;runUploadQueue();});
   $("cancelUploadsBtn").addEventListener("click",()=>{queuePaused=true;const remaining=uploadQueue.splice(0);remaining.forEach(x=>saveUploadTask(taskId(x.file),{status:"paused",message:"Stopped before upload; reselect to retry"}));setQueueMessage("Remaining queued files were stopped. Completed uploads are unchanged.");renderUploadTasks();});

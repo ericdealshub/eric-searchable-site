@@ -1,6 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id), cfg = window.HUB_CONFIG || {};
-  const API = String(cfg.MEDIA_API_URL || "").replace(/\/$/,""), PART = 32*1024*1024;
+  const API = String(cfg.MEDIA_API_URL || "").replace(/\/$/,""), PART = 32*1024*1024, SUPABASE_BUCKET = "media-corner-private";
   const STATE = "erics_media_corner_uploads_v1", TASKS = "erics_media_corner_tasks_v1";
   let db, user, files=[], folder="",category="all",viewMode="list";
   const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -69,9 +69,9 @@
     $("mc-breadcrumbs").innerHTML=crumbs;
   }
   function icon(m){return m.startsWith("audio/")?"♫":m.startsWith("video/")?"▶":m.startsWith("image/")?"▧":m==="application/pdf"?"PDF":"▤";}
-  async function getUrl(key){return (await api("/api/download-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key})})).url;}
+  async function getUrl(file){if((file.storage_provider||"r2")==="supabase"){const r=await db.storage.from(SUPABASE_BUCKET).createSignedUrl(file.object_key,3600);if(r.error)throw r.error;return r.data.signedUrl;}return (await api("/api/download-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:file.object_key})})).url;}
   async function openFile(f,download){
-    let url=await getUrl(f.object_key);if(download){url+="&download=1";const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Starting download…</div><progress max='100' value='0'></progress>";$("mc-downloads").hidden=false;$("mc-downloads").appendChild(row);try{await downloadWithProgress(url,f.name,row);row.dataset.active="false";}catch(e){row.dataset.active="false";row.querySelector(".mc-upload-state").textContent="Download failed: "+e.message;throw e;}return;}
+    let url=await getUrl(f);if(download){url+="&download=1";const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Starting download…</div><progress max='100' value='0'></progress>";$("mc-downloads").hidden=false;$("mc-downloads").appendChild(row);try{await downloadWithProgress(url,f.name,row);row.dataset.active="false";}catch(e){row.dataset.active="false";row.querySelector(".mc-upload-state").textContent="Download failed: "+e.message;throw e;}return;}
     const p=$("mc-player"),m=mimeOf(f);
     if(m.startsWith("audio/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><audio controls autoplay src='"+esc(url)+"'></audio>";
     else if(m.startsWith("video/")){const probe=document.createElement("video"),support=probe.canPlayType(m);p.innerHTML="<strong>"+esc(f.name)+"</strong><small>"+esc(m)+" · "+sizeText(Number(f.size_bytes))+"</small><video controls playsinline preload='metadata' src='"+esc(url)+"'></video><p class='mc-preview-note' id='mc-video-note'>"+(support?"If playback fails, the codec may not be supported.":"This format is not supported by this browser. Download the original to play it in a compatible player.")+"</p><button type='button' class='mc-secondary' data-preview-download='"+esc(f.id)+"'>Download original</button>";const video=p.querySelector("video"),note=p.querySelector("#mc-video-note");video.addEventListener("error",()=>{note.textContent="This browser cannot decode the file or its codec. Download the original and open it with a compatible video player.";note.classList.add("mc-preview-warning");});}
@@ -169,25 +169,44 @@
       try{await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)}),signal:controller.signal});}
       catch(error){if(error.message.includes("completed upload was removed")){delete states[id];setStates(states);}throw error;}
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
-      const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:mimeOf(f),size_bytes:f.size,last_modified:f.lastModified,is_published:false,public_title:null,public_description:null});
+      const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,storage_provider:"r2",mime_type:mimeOf(f),size_bytes:f.size,last_modified:f.lastModified,is_published:false,public_title:null,public_description:null});
       delete states[id];setStates(states);if(saved.error){await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key})}).catch(()=>{});throw saved.error;}label.textContent="✓ Complete — uploaded successfully";bar.value=100;bar.hidden=true;row.classList.add("mc-queue-complete");row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Upload finished successfully",100);transferNotice("Upload complete",f.name);return true;
     }catch(e){
       if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled. Completed parts are saved; select this same file later to resume.";row.dataset.active="false";cancel.textContent="Cancelled";cancel.disabled=true;}
       else{label.textContent="Paused: "+e.message;row.dataset.active="false";cancel.remove();taskUpdate(id,"paused","Paused: "+e.message,bar.value);}
       row.insertAdjacentHTML("beforeend","<small>Completed parts are retained. Reselect this same file to resume.</small>");return false;}
   }
+  async function uploadSupabaseFile(f,relative,index,total){
+    const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+" · Supabase</strong><div class='mc-upload-state'>Preparing secure upload…</div><progress max='100' value='0'></progress>";
+    $("mc-queue").appendChild(row);const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),id="supabase|"+fileId(f);
+    saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Uploading to Supabase Storage",progress:0});
+    let objectPath="";
+    try{
+      if(f.size>50*1024*1024)throw Error("Supabase Storage is currently limited to 50 MB per file here. Use Cloudflare R2 for larger files.");
+      const parts=(relative||f.name).split("/").filter(Boolean),safe=parts.map(x=>x.replace(/[\\\\]/g,"_"));
+      objectPath=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"/"+safe.join("/");
+      label.textContent="Uploading to Supabase · file "+(index+1)+"/"+total;bar.value=8;
+      const uploaded=await db.storage.from(SUPABASE_BUCKET).upload(objectPath,f,{cacheControl:"3600",upsert:false,contentType:mimeOf(f)});
+      if(uploaded.error)throw uploaded.error;
+      bar.value=85;label.textContent="Saving file details…";
+      const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
+      const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:objectPath,storage_provider:"supabase",mime_type:mimeOf(f),size_bytes:f.size,last_modified:f.lastModified,is_published:false,public_title:null,public_description:null});
+      if(saved.error){await db.storage.from(SUPABASE_BUCKET).remove([objectPath]);throw saved.error;}
+      bar.value=100;bar.hidden=true;label.textContent="✓ Complete — saved in Supabase Storage";row.dataset.active="false";row.classList.add("mc-queue-complete");taskUpdate(id,"completed","Supabase upload finished successfully",100);transferNotice("Upload complete",f.name);return true;
+    }catch(e){row.dataset.active="false";label.textContent="Paused: "+(e.message||"Supabase upload failed");taskUpdate(id,"paused","Supabase upload failed: "+(e.message||e),bar.value);return false;}
+  }
   async function uploadSelection(input){
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
     const concurrency=Math.min(3,selected.length);let next=0,done=0,failed=0;
-    say("Uploading "+selected.length+" file(s) with up to "+concurrency+" simultaneous transfers…");
-    async function worker(){while(true){const index=next++;if(index>=selected.length)return;const file=selected[index];if(await uploadFile(file,file.webkitRelativePath||file.name,index,selected.length))done++;else failed++;}}
+    say("Uploading "+selected.length+" file(s) to "+(provider==="supabase"?"Supabase Storage":"Cloudflare R2")+" with up to "+concurrency+" simultaneous transfers…");
+    async function worker(){while(true){const index=next++;if(index>=selected.length)return;const file=selected[index];const ok=provider==="supabase"?await uploadSupabaseFile(file,file.webkitRelativePath||file.name,index,selected.length):await uploadFile(file,file.webkitRelativePath||file.name,index,selected.length);if(ok)done++;else failed++;}}
     await Promise.all(Array.from({length:concurrency},()=>worker()));
     say("Upload run: "+done+" completed, "+failed+" failed. Reselect failed files to resume.",failed>0);input.value="";await refresh();renderTransfers();
   }
   async function changeFile(id,action){
     const f=files.find(x=>x.id===id);if(!f)return;
-    if(action==="delete"){if(!confirm("Permanently delete "+f.name+"?"))return;await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:f.object_key})});const r=await db.from("hub_private_files").delete().eq("id",id);if(r.error)throw r.error;}
-    if(action==="rename"){const n=prompt("New file name:",f.name);if(!n||!n.trim())return;const r=await db.from("hub_private_files").update({name:n.trim(),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}
+    if(action==="delete"){if(!confirm("Permanently delete "+f.name+"?"))return;if((f.storage_provider||"r2")==="supabase"){const removed=await db.storage.from(SUPABASE_BUCKET).remove([f.object_key]);if(removed.error)throw removed.error;}else{await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:f.object_key})});}const r=await db.from("hub_private_files").delete().eq("id",id);if(r.error)throw r.error;}
+    if(action==="rename"){const n=prompt("New file name:",f.name);if(!n||!n.trim())return;if((f.storage_provider||"r2")==="supabase"){const newPath=f.object_key.slice(0,f.object_key.lastIndexOf("/")+1)+n.trim();const moved=await db.storage.from(SUPABASE_BUCKET).move(f.object_key,newPath);if(moved.error)throw moved.error;const r=await db.from("hub_private_files").update({name:n.trim(),object_key:newPath,updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}else{const r=await db.from("hub_private_files").update({name:n.trim(),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}}
     if(action==="move"){const p=prompt("Destination folder path (blank for root):",f.folder_path||"");if(p===null)return;const r=await db.from("hub_private_files").update({folder_path:p.replace(/^\/+|\/+$/g,""),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}
     await refresh();
   }

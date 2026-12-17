@@ -1,6 +1,6 @@
 (() => {
   const $ = id => document.getElementById(id), cfg = window.HUB_CONFIG || {};
-  const API = String(cfg.MEDIA_API_URL || "").replace(/\/$/,""), PART = 32*1024*1024, SUPABASE_BUCKET = "media-corner-private";
+  const API = String(cfg.MEDIA_API_URL || "").replace(/\/$/,""), PART = 16*1024*1024, SUPABASE_BUCKET = "media-corner-private";
   const STATE = "erics_media_corner_uploads_v1", TASKS = "erics_media_corner_tasks_v1";
   const liveFiles = new Map();
   let db, user, files=[], folder="",category="all",viewMode="list";
@@ -193,7 +193,7 @@
           }catch(error){activeBytes.delete(n);partFailure=error;return;}
         }
       }
-      await Promise.all([partWorker(),partWorker()]);
+      await Promise.all([partWorker(),partWorker(),partWorker()]);
       if(partFailure)throw partFailure;
       if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");
       label.textContent="Completing upload…";
@@ -253,7 +253,7 @@
       let uploadUrl=st.uploadUrl||"",offset=uploadUrl?await tusOffset(uploadUrl):null;
       if(offset===null){uploadUrl=await tusCreate(f,objectPath);offset=0;}
       st={...st,uploadUrl,objectPath,fileSize:f.size,fileName:f.name,lastModified:f.lastModified};states[id]=st;setStates(states);
-      label.textContent="Uploading in 6 MB parts · file "+(index+1)+"/"+total;
+      label.textContent="Uploading in resumable 6 MB parts · file "+(index+1)+"/"+total;
       while(offset<f.size){
         if(controller.signal.aborted)throw new DOMException("Upload paused","AbortError");
         const end=Math.min(offset+TUS_CHUNK,f.size),chunk=f.slice(offset,end);let completed=false,lastError;
@@ -262,7 +262,7 @@
           try{
             const jwt=await accessToken();
             const r=await tusRequest("PATCH",uploadUrl,{apikey:cfg.SUPABASE_ANON_KEY,Authorization:"Bearer "+jwt,"Tus-Resumable":"1.0.0","Upload-Offset":String(offset),"Content-Type":"application/offset+octet-stream"},chunk,controller.signal,(loaded,chunkTotal)=>{
-              const pct=((offset+loaded)/f.size)*100;bar.value=Math.min(99,Math.round(pct));label.textContent="Uploading part · "+sizeText(offset+loaded)+" of "+sizeText(f.size)+" · "+Math.round(pct)+"%";taskUpdate(id,"uploading","Uploading Supabase parts",pct);
+              const pct=((offset+loaded)/f.size)*100;bar.value=Math.min(99,Math.round(pct));label.textContent="Uploading part · "+sizeText(offset+loaded)+" of "+sizeText(f.size)+" · "+Math.round(pct)+"%";
             });
             if(r.status!==204)throw Error("Supabase part upload failed ("+r.status+").");
             offset=Number(r.offset??end);completed=true;st.offset=offset;states[id]=st;setStates(states);
@@ -293,7 +293,7 @@
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
     selected.forEach(file=>liveFiles.set((($("mc-storage-provider")?.value||"r2")==="supabase"?"supabase|":"")+fileId(file),{file,relative:file.webkitRelativePath||file.name}));
     const provider=$("mc-storage-provider")?.value||"r2";
-    const concurrency=Math.min(provider==="supabase"?3:2,selected.length);let next=0,done=0,failed=0;
+    const concurrency=Math.min(provider==="supabase"?3:3,selected.length);let next=0,done=0,failed=0;
     say("Uploading "+selected.length+" file(s) to "+(provider==="supabase"?"Supabase Storage":"Cloudflare R2")+" with up to "+concurrency+" simultaneous transfers…");
     async function worker(){while(true){const index=next++;if(index>=selected.length)return;const file=selected[index];const ok=provider==="supabase"?await uploadSupabaseFile(file,file.webkitRelativePath||file.name,index,selected.length):await uploadFile(file,file.webkitRelativePath||file.name,index,selected.length);if(ok)done++;else failed++;}}
     await Promise.all(Array.from({length:concurrency},()=>worker()));

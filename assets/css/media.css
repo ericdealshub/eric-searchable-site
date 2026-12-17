@@ -82,3 +82,66 @@ input:focus,select:focus,textarea:focus{outline:2px solid rgba(156,140,255,.65);
 @media(max-width:850px){.mc-main{margin-top:22px}.mc-title-row{padding:24px;border-radius:20px}.mc-sidebar{backdrop-filter:blur(12px)}.mc-side-link.active{box-shadow:inset 0 -2px #9c8cff}}
 @media(max-width:560px){.mc-header{height:auto;min-height:66px;padding:10px 14px;gap:8px}.mc-brand span{font-size:12px}.mc-brand:before{width:34px;height:34px}.mc-head-links{gap:6px}.mc-library-link{font-size:10px;padding:9px}.mc-back{font-size:0;padding:9px}.mc-back:first-letter{font-size:13px}.mc-main{width:calc(100% - 22px);margin:18px auto 45px}.mc-title-row{padding:21px 18px;display:block}.mc-title-row h1{font-size:35px}.mc-title-row>.mc-secondary{margin-top:14px}.mc-workspace .mc-upload-panel{padding:16px;gap:11px}.mc-picker{min-height:82px}.mc-transfer-heading{display:block}.mc-transfer-actions{margin-top:10px}.mc-file-manager-content{padding:0 9px 12px}.mc-toolbar{gap:7px}.mc-toolbar button,.mc-toolbar select{min-height:40px}.mc-login{padding:25px 20px;margin:6vh auto}.mc-grid-mode .mc-file{border-radius:13px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+
+/* Responsive device fit for Media Corner */
+html,body{width:100%;overflow-x:clip}
+.mc-main{width:min(1240px,calc(100% - clamp(20px,5vw,54px)))}
+.mc-shell,.mc-workspace,.mc-upload-panel,.mc-file-manager-content{min-width:0}
+.mc-title-row{min-width:0}
+.mc-title-row h1{font-size:clamp(30px,5vw,50px);overflow-wrap:anywhere}
+.mc-file-info,.mc-transfer-card,.mc-transfer-manager{min-width:0}
+.mc-file-info strong,.mc-transfer-card strong{overflow-wrap:anywhere}
+.mc-player video,.mc-player audio{max-width:100%}
+.mc-grid-mode{grid-template-columns:repeat(auto-fill,minmax(min(100%,185px),1fr))}
+.mc-file-dialog{max-height:calc(100dvh - 28px);overflow:auto}
+.mc-toolbar-search{min-width:0}
+.mc-toolbar-search input{min-width:0}
+.mc-picker{min-width:0}
+.mc-header{padding-left:clamp(12px,4vw,50px);padding-right:clamp(12px,4vw,50px);gap:10px}
+.mc-head-links{min-width:0}
+@media(max-width:850px){
+ .mc-main{width:calc(100% - 28px)}
+ .mc-title-row{gap:14px}
+ .mc-sidebar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+ .mc-side-link{min-width:0}
+ .mc-workspace .mc-upload-panel{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mc-workspace .mc-upload-panel>div:first-child,.mc-transfer-manager,.mc-transfer-tools,.mc-queue,.mc-downloads{grid-column:1/-1}
+ .mc-storage-method{grid-column:1/-1;min-width:0}
+}
+@media(max-width:560px){
+ .mc-header{flex-wrap:wrap;min-height:64px;padding:9px 12px}
+ .mc-brand{font-size:12px}
+ .mc-head-links{margin-left:auto;gap:5px}
+ .mc-library-link{font-size:10px;padding:8px 9px}
+ .mc-back{font-size:10px;padding:8px}
+ .mc-main{width:calc(100% - 20px);margin:14px auto 36px}
+ .mc-title-row{padding:19px 16px}
+ .mc-title-row h1{font-size:32px}
+ .mc-subtitle{font-size:12px;line-height:1.55}
+ .mc-sidebar{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .mc-side-link{font-size:10px;padding:9px 4px}
+ .mc-workspace .mc-upload-panel{grid-template-columns:1fr;padding:14px}
+ .mc-workspace .mc-upload-panel>div:first-child,.mc-transfer-manager,.mc-transfer-tools,.mc-queue,.mc-downloads,.mc-storage-method{grid-column:1}
+ .mc-picker{width:100%;min-height:75px}
+ .mc-transfer-manager{padding:12px}
+ .mc-transfer-actions{display:flex;flex-wrap:wrap}
+ .mc-transfer-actions button{font-size:10px;padding:8px}
+ .mc-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+ .mc-toolbar-search{grid-column:1/-1;width:100%}
+ .mc-toolbar select{max-width:none;min-width:0;width:100%}
+ .mc-view-toggle{justify-self:end}
+ .mc-grid-mode{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:3px}
+ .mc-grid-mode .mc-file{padding:9px}
+ .mc-file-dialog{width:calc(100% - 20px);padding:14px}
+ .mc-dialog-actions{grid-template-columns:1fr}
+ .mc-login{width:calc(100% - 20px);padding:23px 17px}
+ .mc-file-manager-content{padding:0 7px 10px}
+}
+@media(max-width:350px){
+ .mc-side-link{font-size:9px}
+ .mc-grid-mode{grid-template-columns:1fr}
+ .mc-head-links .mc-back{display:none}
+ .mc-title-row h1{font-size:29px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}

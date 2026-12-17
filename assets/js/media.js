@@ -178,7 +178,10 @@
   }
   async function uploadSelection(input){
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
-    let done=0,failed=0;for(let i=0;i<selected.length;i++){if(await uploadFile(selected[i],selected[i].webkitRelativePath||selected[i].name,i,selected.length))done++;else failed++;}
+    const concurrency=Math.min(3,selected.length);let next=0,done=0,failed=0;
+    say("Uploading "+selected.length+" file(s) with up to "+concurrency+" simultaneous transfers…");
+    async function worker(){while(true){const index=next++;if(index>=selected.length)return;const file=selected[index];if(await uploadFile(file,file.webkitRelativePath||file.name,index,selected.length))done++;else failed++;}}
+    await Promise.all(Array.from({length:concurrency},()=>worker()));
     say("Upload run: "+done+" completed, "+failed+" failed. Reselect failed files to resume.",failed>0);input.value="";await refresh();renderTransfers();
   }
   async function changeFile(id,action){

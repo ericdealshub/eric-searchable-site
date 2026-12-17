@@ -2,7 +2,7 @@
   const $ = id => document.getElementById(id), cfg = window.HUB_CONFIG || {};
   const API = String(cfg.MEDIA_API_URL || "").replace(/\/$/,""), PART = 32*1024*1024;
   const STATE = "erics_media_corner_uploads_v1";
-  let db, user, files=[], folder="";
+  let db, user, files=[], folder="",category="all",viewMode="list";
   const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const sizeText = n => {if(!n)return "0 B";const u=["B","KB","MB","GB","TB"];let i=0;while(n>=1024&&i<4){n/=1024;i++;}return n.toFixed(i?1:0)+" "+u[i];};
   const say = (s,bad=false) => {$("mc-status").textContent=s;$("mc-status").style.color=bad?"#ff9da9":"";};
@@ -30,11 +30,17 @@
     $("mc-storage-bar").style.width=Math.min(100,used/quota*100)+"%";
     $("mc-storage-note").textContent="Free-tier storage cap: 10 GB. New uploads are blocked before exceeding this configured limit.";
   }
+  function mimeOf(f){
+    if(f.mime_type&&f.mime_type!=="application/octet-stream")return f.mime_type;
+    const ext=(f.name||"").split(".").pop().toLowerCase();
+    const map={mp4:"video/mp4",m4v:"video/x-m4v",mov:"video/quicktime",webm:"video/webm",mkv:"video/x-matroska",avi:"video/x-msvideo",wmv:"video/x-ms-wmv",flv:"video/x-flv",mpeg:"video/mpeg",mpg:"video/mpeg",ogv:"video/ogg",mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",wav:"audio/wav",ogg:"audio/ogg",flac:"audio/flac",opus:"audio/opus",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",pdf:"application/pdf"};
+    return map[ext]||f.mime_type||"application/octet-stream";
+  }
   function render(){
-    const q=$("mc-search").value.toLowerCase().trim(),type=$("mc-type").value;
+    const q=$("mc-search").value.toLowerCase().trim(),type=category==="all"?$("mc-type").value:category;
     const inFolder=f=>!folder||f.folder_path===folder||f.folder_path.startsWith(folder+"/");
     const filtered=files.filter(f=>inFolder(f)&&(f.name+" "+f.folder_path).toLowerCase().includes(q)&&
-      (type==="all"||(type==="document"?!/^(audio|video|image)\//.test(f.mime_type):f.mime_type.startsWith(type+"/"))));
+      (type==="all"||(type==="document"?!/^(audio|video|image)\//.test(mimeOf(f)):mimeOf(f).startsWith(type+"/"))));
     const direct=filtered.filter(f=>q||(f.folder_path||"")===folder);
     const prefixes=new Set();
     filtered.forEach(f=>{const p=(f.folder_path||"").split("/").filter(Boolean);const start=folder?folder.split("/").length:0;if(p.length>start)prefixes.add(p.slice(0,start+1).join("/"));});
@@ -51,9 +57,9 @@
   async function getUrl(key){return (await api("/api/download-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key})})).url;}
   async function openFile(f,download){
     let url=await getUrl(f.object_key);if(download){url+="&download=1";const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Starting download…</div><progress max='100' value='0'></progress>";$("mc-downloads").hidden=false;$("mc-downloads").appendChild(row);try{await downloadWithProgress(url,f.name,row);row.dataset.active="false";}catch(e){row.dataset.active="false";row.querySelector(".mc-upload-state").textContent="Download failed: "+e.message;throw e;}return;}
-    const p=$("mc-player"),m=f.mime_type||"";
+    const p=$("mc-player"),m=mimeOf(f);
     if(m.startsWith("audio/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><audio controls autoplay src='"+esc(url)+"'></audio>";
-    else if(m.startsWith("video/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><video controls autoplay playsinline src='"+esc(url)+"'></video>";
+    else if(m.startsWith("video/")){const probe=document.createElement("video"),support=probe.canPlayType(m);p.innerHTML="<strong>"+esc(f.name)+"</strong><small>"+esc(m)+" · "+sizeText(Number(f.size_bytes))+"</small><video controls playsinline preload='metadata' src='"+esc(url)+"'></video><p class='mc-preview-note' id='mc-video-note'>"+(support?"If playback fails, the codec may not be supported.":"This format is not supported by this browser. Download the original to play it in a compatible player.")+"</p><button type='button' class='mc-secondary' data-preview-download='"+esc(f.id)+"'>Download original</button>";const video=p.querySelector("video"),note=p.querySelector("#mc-video-note");video.addEventListener("error",()=>{note.textContent="This browser cannot decode the file or its codec. Download the original and open it with a compatible video player.";note.classList.add("mc-preview-warning");});}
     else if(m.startsWith("image/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><img style='max-width:100%;max-height:65vh;display:block;margin-top:12px' src='"+esc(url)+"' alt=''>";
     else{window.open(url,"_blank","noopener");return;}
     p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"center"});
@@ -174,10 +180,15 @@
   $("mc-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{if(!db)db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);const r=await db.auth.signInWithPassword({email:$("mc-email").value.trim(),password:$("mc-password").value});if(r.error)throw r.error;user=r.data.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;await refresh();}catch(err){$("mc-login-message").textContent=err.message;}finally{b.disabled=false;}});
   window.addEventListener("beforeunload",e=>{if(document.querySelector('.mc-queue-item[data-active="true"]')){e.preventDefault();e.returnValue="Transfers may stop if you leave this page.";return e.returnValue;}});
   $("mc-files").addEventListener("change",e=>uploadSelection(e.currentTarget));$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
-  $("mc-search").addEventListener("input",render);$("mc-type").addEventListener("change",render);$("mc-refresh").addEventListener("click",()=>refresh().catch(e=>say(e.message,true)));
+  $("mc-search").addEventListener("input",render);$("mc-type").addEventListener("change",render);
+  $("mc-sort").addEventListener("change",render);
+  $("mc-list-view").addEventListener("click",()=>{viewMode="list";$("mc-list-view").classList.add("active");$("mc-grid-view").classList.remove("active");render();});
+  $("mc-grid-view").addEventListener("click",()=>{viewMode="grid";$("mc-grid-view").classList.add("active");$("mc-list-view").classList.remove("active");render();});
+  document.querySelector(".mc-sidebar").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;category=b.dataset.category;folder="";document.querySelectorAll(".mc-side-link").forEach(x=>x.classList.toggle("active",x===b));render();});$("mc-refresh").addEventListener("click",()=>refresh().catch(e=>say(e.message,true)));
   $("mc-logout").addEventListener("click",async()=>{await db.auth.signOut();location.reload();});
   $("mc-files-list").addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;try{
-    if(b.dataset.openFolder!==undefined)await folderChange(b.dataset.openFolder,"open");
+    if(b.dataset.previewDownload){const f=files.find(x=>x.id===b.dataset.previewDownload);if(f)await openFile(f,true);}
+    else if(b.dataset.openFolder!==undefined)await folderChange(b.dataset.openFolder,"open");
     else if(b.dataset.renameFolder!==undefined)await folderChange(b.dataset.renameFolder,"rename");
     else if(b.dataset.moveFolder!==undefined)await folderChange(b.dataset.moveFolder,"move");
     else if(b.dataset.crumb!==undefined){folder=b.dataset.crumb;render();}

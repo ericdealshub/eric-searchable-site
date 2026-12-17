@@ -204,6 +204,8 @@
   $("mc-transfer-list").addEventListener("click",async e=>{
     const b=e.target.closest("button");if(!b)return;
     const id=b.dataset.resumeTask||b.dataset.removeTask;if(!id)return;
+    b.disabled=true;
+    try {
     const all=getTasks(),states=getStates(),st=states[id];
     if(b.dataset.removeTask){
       const task=all[id];
@@ -216,6 +218,8 @@
       delete all[id];localStorage.setItem(TASKS,JSON.stringify(all));renderTransfers();return;
     }
     const picker=$("mc-files");picker.dataset.resumeId=id;picker.click();
+    } catch(err) { say("Transfer action failed: "+(err.message||err),true); }
+    finally { b.disabled=false; }
   });
   $("mc-clear-unfinished").addEventListener("click",async()=>{
     const all=getTasks(),states=getStates(),ids=Object.keys(all).filter(id=>all[id].status!=="completed"&&all[id].status!=="uploading");
@@ -251,5 +255,5 @@
     else if(b.dataset.rename)await changeFile(b.dataset.rename,"rename");
     else if(b.dataset.move)await changeFile(b.dataset.move,"move");
   }catch(err){say(err.message,true);}});
-  init().catch(err=>{$("mc-login").hidden=false;$("mc-login-message").textContent=err.message;});
+  init().catch(err=>{console.error("Media Corner initialisation failed:",err);$("mc-login").hidden=false;$("mc-login-message").textContent="Media Corner could not start: "+(err.message||err);});
 })();

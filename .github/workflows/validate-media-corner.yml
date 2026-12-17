@@ -13,7 +13,7 @@ jobs:
         with:
           node-version: 22
       - name: Check Media Corner frontend
-        run: node --check assets/js/media.js && node --check assets/js/app.js
+        run: node --check assets/js/media.js && node --check assets/js/app.js && node --check assets/js/admin.js
       - name: Check Cloudflare Worker
         run: node --check cloudflare/worker.js
       - name: Check existing Supabase config

@@ -74,7 +74,8 @@
       const partSize=st.partSize||PART,count=Math.ceil(f.size/partSize);
       for(let n=1;n<=count;n++){if(st.parts.some(p=>p.partNumber===n))continue;label.textContent="Uploading part "+n+" of "+count+" · file "+(index+1)+"/"+total;const etag=await sendPart(st.key,st.uploadId,n,f.slice((n-1)*partSize,Math.min(f.size,n*partSize)));st.parts.push({partNumber:n,etag});states[id]=st;setStates(states);bar.value=Math.round(st.parts.length/count*100);}
       label.textContent="Completing upload…";
-      await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)})});
+      try{await api("/api/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:st.key,uploadId:st.uploadId,parts:st.parts.sort((a,b)=>a.partNumber-b.partNumber)})});}
+      catch(error){if(error.message.includes("completed upload was removed")){delete states[id];setStates(states);}throw error;}
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
       const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:st.key,mime_type:f.type||"application/octet-stream",size_bytes:f.size,last_modified:f.lastModified});
       if(saved.error)throw saved.error;delete states[id];setStates(states);label.textContent="Uploaded successfully";bar.value=100;return true;

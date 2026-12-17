@@ -35,7 +35,7 @@
 .profile-editor-card{margin-bottom:20px}
 .profile-admin-preview{display:flex;align-items:center;gap:12px;background:#f5f7fb;padding:10px;border-radius:10px;font-size:11px;color:#667085}
 .profile-admin-preview img{width:64px;height:64px;border-radius:12px;object-fit:cover}
-@media(max-width:700px){.profile-layout{grid-template-columns:1fr}.profile-photo{width:190px}.profile-photo-wrap{margin-bottom:10px}
+@media(max-width:700px){.profile-layout{grid-template-columns:1fr}.profile-photo{width:190px}.profile-photo-wrap{margin-bottom:10px}}
 
 /* =========================================
    PROFILE PHOTO - CIRCULAR DISPLAY

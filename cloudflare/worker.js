@@ -1,4 +1,4 @@
-const DEFAULT_QUOTA=10*1000**3,DEFAULT_PART=32*1024**2,MAX_OBJECT_BYTES=DEFAULT_PART*10000;
+const DEFAULT_QUOTA=10*1000**3,DEFAULT_PART=16*1024**2,MAX_OBJECT_BYTES=DEFAULT_PART*10000;
 const cors=origin=>({"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Authorization,Content-Type,X-Upload-Key,X-Upload-Id,X-Part-Number","Access-Control-Max-Age":"86400","Vary":"Origin"});
 const json=(data,status,origin)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8",...cors(origin)}});
 const enc=s=>new TextEncoder().encode(s);

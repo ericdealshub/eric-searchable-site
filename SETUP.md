@@ -153,7 +153,7 @@ A separate private file manager is available at `media.html`. It reuses the exis
 
 ### Storage and cost
 
-The private library uses a separate private Cloudflare R2 bucket for the actual file bytes and the existing Supabase project for private file metadata and authentication. The free R2 allowance includes 10 GB-month of Standard storage, 1 million Class A operations and 10 million Class B operations monthly, with no internet egress charge. The new-customer Standard storage rate from 1 January 2027 is US$0.0185/GB-month; therefore 100 GB is approximately US$1.67/month for storage alone, before applicable taxes or other usage. The implementation is initially configured to stop uploads at 10 GiB to avoid intentionally exceeding the free storage allowance. A true 100 GB library cannot be guaranteed at UGX 0.
+The private library uses a separate private Cloudflare R2 bucket for the actual file bytes and the existing Supabase project for private file metadata and authentication. The free R2 allowance includes 10 GB-month of Standard storage, 1 million Class A operations and 10 million Class B operations monthly, with no internet egress charge. The new-customer Standard storage rate from 1 January 2027 is US$0.0185/GB-month; therefore 100 GB is approximately US$1.67/month for storage alone, before applicable taxes or other usage. The implementation is initially configured to stop uploads at 10 GB to avoid intentionally exceeding the free storage allowance. A true 100 GB library cannot be guaranteed at UGX 0.
 
 R2 supports multipart uploads up to 4.995 TiB per object, so files above 6 GB are technically supported by the storage backend. Multipart uploads use 32 MiB parts, retry failed parts and store resume state in the browser.
 

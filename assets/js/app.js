@@ -168,16 +168,17 @@
         return;
       }
 
-      if (data.display_name) {
+      if (data.display_name && name) {
         name.textContent = data.display_name;
       }
 
-      if (data.bio) {
+      if (data.bio && bio) {
         bio.textContent = data.bio;
       }
 
-      if (data.profile_photo_url) {
+      if (data.profile_photo_url && photo) {
         photo.src = data.profile_photo_url;
+
         photo.onerror = () => {
           console.error("Profile photo could not be loaded. Check Storage access.");
           photo.src = "assets/images/profile-placeholder.svg";
@@ -207,9 +208,11 @@
           </li>`)
         .join("");
 
-      list.innerHTML = (items || links)
-        ? `<ul>${items}${links}</ul>`
-        : '<p class="qualification-placeholder">My qualifications and certificates will be added here.</p>';
+      if (list) {
+        list.innerHTML = (items || links)
+          ? `<ul>${items}${links}</ul>`
+          : '<p class="qualification-placeholder">My qualifications and certificates will be added here.</p>';
+      }
 
       console.log("Public profile loaded successfully.");
 
@@ -217,6 +220,49 @@
       console.error("PROFILE LOADING ERROR:", err);
       toast("Profile could not load. Check the database permissions.");
     }
+  }
+
+  // PROFILE PHOTO FULL-SCREEN VIEWER
+  function setupProfilePhotoViewer() {
+    const openButton = $("profilePhotoOpen");
+    const photo = $("profilePhoto");
+    const dialog = $("profilePhotoDialog");
+    const largePhoto = $("profilePhotoLarge");
+    const closeButton = $("profilePhotoClose");
+
+    if (!openButton || !photo || !dialog || !largePhoto || !closeButton) {
+      console.warn("Profile photo viewer elements are missing.");
+      return;
+    }
+
+    openButton.addEventListener("click", () => {
+      const imageURL = photo.currentSrc || photo.src;
+
+      if (!imageURL) return;
+
+      largePhoto.src = imageURL;
+      largePhoto.alt = photo.alt || "Eric Kakooza - profile photo";
+
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    });
+
+    closeButton.addEventListener("click", () => {
+      dialog.close();
+    });
+
+    // Close when the visitor taps the dark area outside the photo.
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog) {
+        dialog.close();
+      }
+    });
+
+    // The browser also closes the dialog with Escape / Android back.
+    dialog.addEventListener("close", () => {
+      largePhoto.removeAttribute("src");
+    });
   }
 
   function openEntry(id) {
@@ -253,32 +299,42 @@
 
   document.addEventListener("click", e => {
     const open = e.target.closest("[data-open]");
+
     if (open) {
       openEntry(open.dataset.open);
       return;
     }
 
     const filter = e.target.closest("[data-filter]");
+
     if (filter) {
       activeFilter = filter.dataset.filter;
+
       document.querySelectorAll(".chip").forEach(x =>
         x.classList.toggle("active", x === filter)
       );
+
       render();
     }
 
     const jump = e.target.closest("[data-filter-link]");
+
     if (jump) {
       activeFilter = jump.dataset.filterLink;
+
       document.querySelectorAll(".chip").forEach(x =>
         x.classList.toggle("active", x.dataset.filter === activeFilter)
       );
+
       setTimeout(render, 0);
     }
   });
 
   $("searchInput").addEventListener("input", render);
-  $("dialogClose").addEventListener("click", () => $("contentDialog").close());
+
+  $("dialogClose").addEventListener("click", () =>
+    $("contentDialog").close()
+  );
 
   $("contentDialog").addEventListener("click", e => {
     if (e.target === $("contentDialog")) {
@@ -297,6 +353,9 @@
   });
 
   $("year").textContent = new Date().getFullYear();
+
+  // Activate the new photo viewer.
+  setupProfilePhotoViewer();
 
   async function load() {
     if (
@@ -342,3 +401,4 @@
   render();
   load();
 })();
+

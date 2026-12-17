@@ -176,24 +176,87 @@
       else{label.textContent="Paused: "+e.message;row.dataset.active="false";cancel.remove();taskUpdate(id,"paused","Paused: "+e.message,bar.value);}
       row.insertAdjacentHTML("beforeend","<small>Completed parts are retained. Reselect this same file to resume.</small>");return false;}
   }
+  const TUS_CHUNK=6*1024*1024;
+  function supabaseTusEndpoint(){
+    const u=new URL(cfg.SUPABASE_URL);
+    const host=u.hostname.replace(".supabase.co",".storage.supabase.co");
+    return "https://"+host+"/storage/v1/upload/resumable";
+  }
+  function tusMeta(value){return btoa(unescape(encodeURIComponent(String(value))));}
+  function tusRequest(method,url,headers={},body=null,signal=null,onProgress=null){
+    return new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();xhr.open(method,url);
+      Object.entries(headers).forEach(([k,v])=>xhr.setRequestHeader(k,v));
+      if(onProgress&&body instanceof Blob)xhr.upload.onprogress=e=>onProgress(e.loaded,e.lengthComputable?e.total:body.size);
+      xhr.onload=()=>resolve({status:xhr.status,headers:xhr.getAllResponseHeaders(),location:xhr.getResponseHeader("Location"),offset:xhr.getResponseHeader("Upload-Offset"),body:xhr.responseText||""});
+      xhr.onerror=()=>reject(Error("Network error during Supabase resumable upload"));
+      xhr.onabort=()=>reject(new DOMException("Upload paused","AbortError"));
+      if(signal)signal.addEventListener("abort",()=>xhr.abort(),{once:true});
+      xhr.send(body);
+    });
+  }
+  async function tusHeaders(extra={}){
+    return {apikey:cfg.SUPABASE_ANON_KEY,Authorization:"Bearer "+await accessToken(),"Tus-Resumable":"1.0.0",...extra};
+  }
+  async function tusCreate(file,objectPath){
+    const metadata=[["bucketName",SUPABASE_BUCKET],["objectName",objectPath],["contentType",mimeOf(file)],["cacheControl","3600"]].map(([k,v])=>k+" "+tusMeta(v)).join(",");
+    const r=await tusRequest("POST",supabaseTusEndpoint(),await tusHeaders({"Upload-Length":String(file.size),"Upload-Metadata":metadata,"x-upsert":"false"}));
+    if(r.status!==201||!r.location)throw Error("Supabase could not start the resumable upload ("+r.status+").");
+    return new URL(r.location,supabaseTusEndpoint()).href;
+  }
+  async function tusOffset(url){
+    const r=await tusRequest("HEAD",url,await tusHeaders());
+    if(r.status===404||r.status===410)return null;
+    if(r.status!==200)throw Error("Could not check saved upload progress ("+r.status+").");
+    return Number(r.offset||0);
+  }
   async function uploadSupabaseFile(f,relative,index,total){
-    const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+" · Supabase</strong><div class='mc-upload-state'>Preparing secure upload…</div><progress max='100' value='0'></progress>";
-    $("mc-queue").appendChild(row);const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),id="supabase|"+fileId(f);
-    saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Uploading to Supabase Storage",progress:0});
-    let objectPath="";
+    const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+" · Supabase</strong><div class='mc-upload-state'>Preparing resumable upload…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Pause upload</button>";
+    $("mc-queue").appendChild(row);const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),id="supabase|"+fileId(f),states=getStates(),controller=new AbortController();
+    let st=states[id]||{},objectPath=st.objectPath||"";
+    saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Uploading to Supabase with resumable parts",progress:Number(getTasks()[id]?.progress)||0});
+    cancel.addEventListener("click",()=>{cancel.disabled=true;cancel.textContent="Pausing…";controller.abort();});
     try{
       if(f.size>50*1024*1024)throw Error("Supabase Storage is currently limited to 50 MB per file here. Use Cloudflare R2 for larger files.");
-      const parts=(relative||f.name).split("/").filter(Boolean),safe=parts.map(x=>x.replace(/[\\\\]/g,"_"));
-      objectPath=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"/"+safe.join("/");
-      label.textContent="Uploading to Supabase · file "+(index+1)+"/"+total;bar.value=0;
-      const jwt=await accessToken();
-      await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest(),encodedPath=objectPath.split("/").map(encodeURIComponent).join("/");xhr.open("POST",cfg.SUPABASE_URL+"/storage/v1/object/"+SUPABASE_BUCKET+"/"+encodedPath);xhr.setRequestHeader("apikey",cfg.SUPABASE_ANON_KEY);xhr.setRequestHeader("Authorization","Bearer "+jwt);xhr.setRequestHeader("Content-Type",mimeOf(f));xhr.setRequestHeader("x-upsert","false");xhr.upload.onprogress=e=>{if(e.lengthComputable){bar.value=Math.round(e.loaded/e.total*80);label.textContent="Uploading to Supabase · "+sizeText(e.loaded)+" of "+sizeText(e.total)+" · file "+(index+1)+"/"+total;taskUpdate(id,"uploading","Uploading to Supabase",bar.value);}};xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText||"{}");}catch{}if(xhr.status<200||xhr.status>=300)reject(Error(data.message||data.error||"Supabase upload failed ("+xhr.status+")"));else resolve(data);};xhr.onerror=()=>reject(Error("Network error during Supabase upload"));xhr.send(f);});
-      bar.value=85;label.textContent="Saving file details…";
+      if(!objectPath){const bits=(relative||f.name).split("/").filter(Boolean),safe=bits.map(x=>x.replace(/[\\\\]/g,"_"));objectPath=user.id+"/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"/"+safe.join("/");}
+      let uploadUrl=st.uploadUrl||"",offset=uploadUrl?await tusOffset(uploadUrl):null;
+      if(offset===null){uploadUrl=await tusCreate(f,objectPath);offset=0;}
+      st={...st,uploadUrl,objectPath,fileSize:f.size,fileName:f.name,lastModified:f.lastModified};states[id]=st;setStates(states);
+      label.textContent="Uploading in 6 MB parts · file "+(index+1)+"/"+total;
+      while(offset<f.size){
+        if(controller.signal.aborted)throw new DOMException("Upload paused","AbortError");
+        const end=Math.min(offset+TUS_CHUNK,f.size),chunk=f.slice(offset,end);let completed=false,lastError;
+        for(let attempt=0;attempt<4&&!completed;attempt++){
+          if(controller.signal.aborted)throw new DOMException("Upload paused","AbortError");
+          try{
+            const jwt=await accessToken();
+            const r=await tusRequest("PATCH",uploadUrl,{apikey:cfg.SUPABASE_ANON_KEY,Authorization:"Bearer "+jwt,"Tus-Resumable":"1.0.0","Upload-Offset":String(offset),"Content-Type":"application/offset+octet-stream"},chunk,controller.signal,(loaded,chunkTotal)=>{
+              const pct=((offset+loaded)/f.size)*100;bar.value=Math.min(99,Math.round(pct));label.textContent="Uploading part · "+sizeText(offset+loaded)+" of "+sizeText(f.size)+" · "+Math.round(pct)+"%";taskUpdate(id,"uploading","Uploading Supabase parts",pct);
+            });
+            if(r.status!==204)throw Error("Supabase part upload failed ("+r.status+").");
+            offset=Number(r.offset??end);completed=true;st.offset=offset;states[id]=st;setStates(states);
+          }catch(error){
+            if(controller.signal.aborted||error.name==="AbortError")throw error;
+            lastError=error;
+            try{const actual=await tusOffset(uploadUrl);if(actual!==null){offset=actual;st.offset=offset;states[id]=st;setStates(states);if(offset>=end||offset>end-chunk.size){completed=true;break;}}else{uploadUrl=await tusCreate(f,objectPath);offset=0;st.uploadUrl=uploadUrl;st.offset=0;states[id]=st;setStates(states);}}
+            catch(checkError){lastError=checkError;}
+            if(attempt<3)await new Promise(ok=>setTimeout(ok,1000*(attempt+1)));
+          }
+        }
+        if(!completed)throw lastError||Error("A Supabase upload part could not be completed.");
+        bar.value=Math.min(99,Math.round(offset/f.size*100));taskUpdate(id,"uploading","Uploaded "+sizeText(offset)+" of "+sizeText(f.size),bar.value);
+      }
+      label.textContent="Saving file details…";bar.value=99;
       const bits=(relative||f.name).split("/").filter(Boolean),name=bits.pop()||f.name,path=bits.join("/");
       const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:objectPath,storage_provider:"supabase",mime_type:mimeOf(f),size_bytes:f.size,last_modified:f.lastModified,is_published:false,public_title:null,public_description:null});
       if(saved.error){await db.storage.from(SUPABASE_BUCKET).remove([objectPath]);throw saved.error;}
-      bar.value=100;bar.hidden=true;label.textContent="✓ Complete — saved in Supabase Storage";row.dataset.active="false";row.classList.add("mc-queue-complete");taskUpdate(id,"completed","Supabase upload finished successfully",100);transferNotice("Upload complete",f.name);return true;
-    }catch(e){row.dataset.active="false";label.textContent="Paused: "+(e.message||"Supabase upload failed");taskUpdate(id,"paused","Supabase upload failed: "+(e.message||e),bar.value);return false;}
+      delete states[id];setStates(states);bar.value=100;bar.hidden=true;label.textContent="✓ Complete — all parts uploaded and saved";row.dataset.active="false";row.classList.add("mc-queue-complete");cancel.remove();taskUpdate(id,"completed","Supabase resumable upload finished successfully",100);transferNotice("Upload complete",f.name);return true;
+    }catch(e){
+      row.dataset.active="false";cancel.disabled=true;cancel.textContent="Paused";
+      if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Paused safely. Completed parts are saved; reselect this same file to resume.";taskUpdate(id,"paused","Paused — completed Supabase parts are saved",bar.value);}
+      else{label.textContent="Paused: "+(e.message||"Supabase upload failed");taskUpdate(id,"paused","Supabase upload failed: "+(e.message||e),bar.value);}
+      row.insertAdjacentHTML("beforeend","<small>Reselect the exact same file to continue from the last confirmed part. Supabase resumable upload links expire after 24 hours.</small>");return false;
+    }
   }
   async function uploadSelection(input){
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;

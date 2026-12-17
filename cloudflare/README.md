@@ -4,6 +4,10 @@ This Worker is the private storage gateway for the separate Media Corner page. T
 
 ## One-time Cloudflare setup
 
+You can do this from a phone using the Cloudflare dashboard; Wrangler is optional. In Cloudflare, create a Standard R2 bucket named `erics-media-corner`, then open **Workers & Pages → Create → Worker → Edit code**. Paste the contents of `worker.js`, save and deploy. In the Worker settings, add an R2 bucket binding named `MEDIA_BUCKET` pointing to `erics-media-corner`; add the variable `SUPABASE_URL` with your existing project URL; add `SUPABASE_ANON_KEY` and `DOWNLOAD_SECRET` as encrypted secrets. Set `SITE_ORIGIN` to `https://ericdealshub.github.io`, `MAX_STORAGE_BYTES` to `10737418240`, and `UPLOAD_PART_BYTES` to `33554432`. Then copy the deployed `workers.dev` URL into `assets/js/config.js` as `MEDIA_API_URL`.
+
+The command-line instructions below are an alternative deployment route.
+
 1. Sign in to Cloudflare and open **R2 Object Storage**.
 2. Create a Standard bucket named `erics-media-corner` (exact spelling).
 3. Enable the Workers & Pages service if prompted.
@@ -59,7 +63,7 @@ Run `media-corner-setup.sql` in the SQL Editor of the existing Supabase project.
 5. Upload a folder with nested subfolders and verify the displayed paths.
 6. Interrupt a large upload, reselect the same file and verify it resumes.
 7. Verify a non-admin account cannot access the page's data or Worker API.
-8. Verify a copied download link stops working after 10 minutes.
+8. Verify a copied download link stops working after 24 hours.
 9. Confirm the R2 bucket has no public domain and public access remains disabled.
 
 The GitHub Pages frontend and this Worker cannot be fully live-tested from the repository connector. Deployment, secrets, SQL execution and real large-file tests must be completed in the Cloudflare/Supabase accounts.

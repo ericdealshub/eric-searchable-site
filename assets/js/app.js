@@ -71,7 +71,7 @@
         <small>${escapeHTML(item.summary || "")}</small>
       </div>
       <a class="download-link"
-         href="${escapeHTML(item.file_url || item.external_url || "#")}"
+         href="${escapeHTML(item.download_url || item.file_url || item.external_url || "#")}"
          target="_blank" rel="noopener">
         ${item.file_url ? "Open / download ↓" : "View ↗"}
       </a>
@@ -80,7 +80,7 @@
   function render() {
     const projects = entries.filter(x => x.kind === "project");
     const articles = entries.filter(x => x.kind === "article");
-    const resources = entries.filter(x => x.kind === "resource");
+    const resources = entries.filter(x => x.kind === "resource" || x.kind === "template");
 
     $("projectGrid").innerHTML = projects.length
       ? projects.slice(0, 3).map(card).join("")
@@ -97,7 +97,7 @@
     const q = ($("searchInput")?.value || "").toLowerCase();
 
     const filtered = entries.filter(x =>
-      (activeFilter === "all" || x.kind === activeFilter) &&
+      (activeFilter === "all" || x.kind === activeFilter || (activeFilter === "resource" && x.kind === "template")) &&
       [
         x.title, x.summary, x.body, x.category,
         (x.tags || []).join(" ")

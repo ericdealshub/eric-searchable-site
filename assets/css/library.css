@@ -96,3 +96,22 @@ html,body{width:100%;overflow-x:clip}
  .poster-sub{font-size:8px}
  .track{grid-template-columns:32px minmax(0,1fr) auto;padding:8px 6px}
 }
+
+
+/* Documents navigation and media viewer controls */
+.library-section{scroll-margin-top:100px}
+.media-tools,.audio-player-tools,.image-view-tools,.document-tools{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;width:100%;padding:8px 0}
+.media-tools button,.audio-player-tools button,.image-view-tools button,.document-tools button,.document-tools a{background:#202b3b;color:#f5f7fb;border:1px solid #3a465a;border-radius:7px;padding:7px 10px;font-size:11px;text-decoration:none}
+.media-tools label,.audio-player-tools label,.document-tools label{display:flex;align-items:center;gap:6px;color:#aeb8c8;font-size:11px}
+.media-tools select,.audio-player-tools select,.document-tools input{background:#121b29;color:#fff;border:1px solid #3a465a;border-radius:6px;padding:6px}
+.player-stage{display:flex;flex-direction:column;gap:8px}
+.player-stage video{flex:1;min-height:0}
+.player-stage audio{flex:0 0 auto}
+.image-canvas{flex:1;min-height:0;width:100%;display:grid;place-items:center;overflow:auto;background:#080b12}
+.image-canvas img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;transition:transform .15s}
+.player-stage iframe{flex:1;min-height:300px}
+@media(max-width:560px){
+ .media-tools,.audio-player-tools,.image-view-tools,.document-tools{gap:5px}
+ .media-tools button,.audio-player-tools button,.image-view-tools button,.document-tools button,.document-tools a{padding:6px 7px;font-size:10px}
+ .player-stage{padding:8px 0}
+}

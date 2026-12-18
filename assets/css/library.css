@@ -146,3 +146,15 @@ html,body{width:100%;overflow-x:clip}
 
 /* PDF zoom interaction feedback and stable page navigation */
 .document-tools button:disabled{opacity:.45;cursor:wait}.pdf-pages canvas[data-page]{scroll-margin-top:8px}.pdf-pages{scroll-behavior:smooth}
+
+/* PDF focus view keeps navigation visible and supports two-axis page panning */
+.pdf-toolbar{position:sticky;top:0;z-index:30;background:#101828;padding:9px 6px;border-bottom:1px solid #34445b}
+.pdf-gesture-hint{flex-basis:100%;text-align:center;color:#9eabc0;font-size:10px}
+.pdf-pages{overflow:auto;overflow-x:auto;overflow-y:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-items:start}
+.pdf-pages canvas[data-page]{max-width:none!important;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none}
+.player-stage.pdf-focus-mode:fullscreen,.player-stage.pdf-focus-mode:-webkit-full-screen{display:flex;flex-direction:column;width:100vw;height:100vh;max-width:none;max-height:none;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom);background:#080b12;overflow:hidden}
+.player-stage.pdf-focus-mode:fullscreen .pdf-toolbar,.player-stage.pdf-focus-mode:-webkit-full-screen .pdf-toolbar{flex:0 0 auto;position:relative;top:auto}
+.player-stage.pdf-focus-mode:fullscreen .pdf-pages,.player-stage.pdf-focus-mode:-webkit-full-screen .pdf-pages{flex:1 1 auto;width:100%;height:auto;min-height:0;overflow:auto;display:block}
+.player-stage.pdf-focus-mode:fullscreen .pdf-pages canvas:not(.is-active),.player-stage.pdf-focus-mode:-webkit-full-screen .pdf-pages canvas:not(.is-active){display:none!important}
+.player-stage.pdf-focus-mode:fullscreen .pdf-pages canvas.is-active,.player-stage.pdf-focus-mode:-webkit-full-screen .pdf-pages canvas.is-active{max-width:none!important;max-height:none!important;width:auto!important;height:auto!important;margin:0 auto 12px!important;object-fit:contain;cursor:grab}
+@media(max-width:600px){.pdf-toolbar{gap:5px}.pdf-gesture-hint{font-size:9px}.pdf-pages{padding:8px}}

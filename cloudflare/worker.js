@@ -57,7 +57,7 @@ export default {async fetch(request,env){
    const profileRes=await fetch("https://www.googleapis.com/oauth2/v2/userinfo",{headers:{Authorization:"Bearer "+tokens.access_token}}),profile=await profileRes.json();
    if(!profileRes.ok||!profile.id)throw Error("Could not identify the Google account.");
    const encrypted=await sealCredentials({access_token:tokens.access_token,refresh_token:tokens.refresh_token||null,expires_at:Date.now()+Number(tokens.expires_in||3600)*1000,token_type:tokens.token_type||"Bearer"},env.DOWNLOAD_SECRET);
-   const base=env.SUPABASE_URL.replace(/\\/$/,""),save=await fetch(base+"/rest/v1/hub_storage_connections?on_conflict=user_id,provider,external_account_id",{method:"POST",headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:state.uid,provider:"google_drive",external_account_id:String(profile.id),account_email:profile.email||null,display_name:profile.name||profile.email||"Google Drive",encrypted_credentials:encrypted,credential_key_version:"v1",scopes:String(tokens.scope||"").split(" "),status:"connected",last_error:null,updated_at:new Date().toISOString()})});
+   const base=env.SUPABASE_URL.endsWith("/")?env.SUPABASE_URL.slice(0,-1):env.SUPABASE_URL,save=await fetch(base+"/rest/v1/hub_storage_connections?on_conflict=user_id,provider,external_account_id",{method:"POST",headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:state.uid,provider:"google_drive",external_account_id:String(profile.id),account_email:profile.email||null,display_name:profile.name||profile.email||"Google Drive",encrypted_credentials:encrypted,credential_key_version:"v1",scopes:String(tokens.scope||"").split(" "),status:"connected",last_error:null,updated_at:new Date().toISOString()})});
    if(!save.ok)throw Error("Could not save the Google connection. Check the Worker service-role configuration.");
    return htmlRedirect(true,"Connected");
   }catch(e){return htmlRedirect(false,e.message||"Connection failed");}
@@ -88,7 +88,7 @@ export default {async fetch(request,env){
   if(request.method==="POST"&&url.pathname==="/api/providers/google/connect"){
    if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET||!(env.OAUTH_STATE_SECRET||env.DOWNLOAD_SECRET))throw Error("Google OAuth secrets are not configured in Cloudflare yet.");
    const payload=b64(enc(JSON.stringify({provider:"google_drive",uid,exp:Math.floor(Date.now()/1000)+600,nonce:crypto.randomUUID()}))),state=payload+"."+await sign(payload,env.OAUTH_STATE_SECRET||env.DOWNLOAD_SECRET);
-   const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:url.origin+"/oauth/google/callback",response_type:"code",scope:"openid email https://www.googleapis.com/auth/drive.readonly",access_type:"offline",prompt:"consent",include_granted_scopes:"true",state});
+   const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:url.origin+"/oauth/google/callback",response_type:"code",scope:"openid email https://www.googleapis.com/auth/drive.readonly",access_type:"offline",prompt:"select_account consent",include_granted_scopes:"true",state});
    return json({authorization_url:"https://accounts.google.com/o/oauth2/v2/auth?"+params.toString()},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/init"){

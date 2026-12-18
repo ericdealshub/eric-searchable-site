@@ -41,10 +41,16 @@
     $("mc-files-list").innerHTML='<p class="mc-empty">Loading…</p>';
     const r=await db.from("hub_private_files").select("*").order("folder_path").order("name");
     if(r.error)throw r.error;files=r.data||[];render();
-    const r2Used=files.filter(f=>(f.storage_provider||"r2")==="r2").reduce((s,f)=>s+Number(f.size_bytes||0),0),supabaseUsed=files.filter(f=>f.storage_provider==="supabase").reduce((s,f)=>s+Number(f.size_bytes||0),0),used=r2Used+supabaseUsed,quota=10*1000**3;
+    let r2Used=0,supabaseUsed=0;
+    for(const file of files){
+      const bytes=Number(file.size_bytes)||0;
+      if(file.storage_provider==="supabase")supabaseUsed+=bytes;
+      else r2Used+=bytes;
+    }
+    const quota=10*1000**3;
     $("mc-storage-text").textContent="R2 "+sizeText(r2Used)+" · Supabase "+sizeText(supabaseUsed);
     $("mc-storage-bar").style.width=Math.min(100,r2Used/quota*100)+"%";
-    $("mc-storage-note").textContent="R2 usage shown against the configured 10 GB meter. Supabase usage is tracked separately; its available quota depends on your Supabase plan.";
+    $("mc-storage-note").textContent="R2: 10 GB meter · Supabase: separate plan quota.";
   }
   function mimeOf(f){
     if(f.mime_type&&f.mime_type!=="application/octet-stream")return f.mime_type;

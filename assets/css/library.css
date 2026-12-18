@@ -184,3 +184,10 @@ html,body{width:100%;overflow-x:clip}
 .player-stage.pdf-fullscreen-fallback .pdf-pages{flex:1 1 auto!important;min-height:0!important;height:auto!important;width:100%!important;overflow:auto!important;overscroll-behavior:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
 .player-stage.pdf-fullscreen-fallback .pdf-pages canvas:not(.is-active){display:none!important}
 .player-stage.pdf-fullscreen-fallback .pdf-pages canvas.is-active{display:block!important;margin:0 auto!important;max-width:none!important;max-height:none!important}
+
+
+/* Fit a focused PDF page inside the available reader viewport */
+.pdf-reading-mode .pdf-pages{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:0}
+.pdf-reading-mode .pdf-pages canvas[data-page].is-active{flex:0 0 auto;margin:auto!important;max-width:none!important;max-height:none!important}
+.player-stage.pdf-fullscreen-fallback .pdf-pages{display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;gap:0}
+.player-stage.pdf-fullscreen-fallback .pdf-pages canvas.is-active{flex:0 0 auto;margin:auto!important}

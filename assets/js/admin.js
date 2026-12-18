@@ -320,6 +320,9 @@
         ? await upload(cover, "covers")
         : old.cover_url || null;
 
+      const galleryUrls = [...(old.gallery_urls || [])];
+      for (const image of galleryFiles) galleryUrls.push(await upload(image, "gallery"));
+
       const title = $("title").value.trim();
 
       const record = {
@@ -386,7 +389,10 @@
     $("category").value = x.category || "";
     $("body").value = x.body || "";
     $("tags").value = (x.tags || []).join(", ");
-    $("externalUrl").value = x.external_url || "";\n    $("demoUrl").value = x.demo_url || "";\n    $("sourceUrl").value = x.source_url || "";\n    $("downloadUrl").value = x.download_url || "";
+    $("externalUrl").value = x.external_url || "";
+    $("demoUrl").value = x.demo_url || "";
+    $("sourceUrl").value = x.source_url || "";
+    $("downloadUrl").value = x.download_url || "";\n    $("demoUrl").value = x.demo_url || "";\n    $("sourceUrl").value = x.source_url || "";\n    $("downloadUrl").value = x.download_url || "";
     $("published").checked = !!x.published;
 
     $("editorTitle").textContent = "Edit content";
@@ -507,7 +513,14 @@
     location.reload();
   });
 
-  $("gallery").addEventListener("change", () => {\n    const files = Array.from($("gallery").files || []);\n    const preview = $("galleryPreview");\n    preview.hidden = !files.length;\n    preview.textContent = files.length ? `${files.length} screenshot(s) selected: ${files.map(f => f.name).join(" · ")}` : "";\n  });\n\n  $("file").addEventListener("change", () => {
+  $("gallery").addEventListener("change", () => {\n    const files = Array.from($("gallery").files || []);\n    const preview = $("galleryPreview");\n    preview.hidden = !files.length;\n    preview.textContent = files.length ? `${files.length} screenshot(s) selected: ${files.map(f => f.name).join(" · ")}` : "";\n  });\n\n  $("gallery").addEventListener("change", () => {
+    const files = Array.from($("gallery").files || []);
+    const preview = $("galleryPreview");
+    preview.hidden = !files.length;
+    preview.textContent = files.length ? `${files.length} screenshot(s) selected: ${files.map(f => f.name).join(" · ")}` : "";
+  });
+
+  $("file").addEventListener("change", () => {
     const f = $("file").files[0];
 
     if (!f) {

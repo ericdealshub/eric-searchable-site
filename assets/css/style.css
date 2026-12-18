@@ -773,3 +773,12 @@ button,a,input,select,textarea{touch-action:manipulation}
 
 /* DEVELOPER ROLE BESIDE PROFILE NAME */
 .profile-role{display:inline-block;margin-left:7px;padding:4px 8px;border:1px solid #8da0ff66;border-radius:999px;background:#8da0ff18;color:#b8c5ff;font:700 9px 'DM Mono',monospace;letter-spacing:1.2px;vertical-align:middle;}
+
+/* SAVED COVER AND SCREENSHOT MANAGEMENT */
+.saved-media-actions{display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+.saved-media-entry{min-width:0;display:flex;flex-direction:column;gap:6px}
+.saved-media-delete{border:1px solid #ef777766;background:#ef777714;color:#ff9b9b;border-radius:7px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer}
+.saved-media-delete:disabled{opacity:.55;cursor:wait}
+.saved-media-grid .saved-media-open{width:100%}
+.saved-media-entry .saved-media-open{width:100%}
+.saved-media-entry .saved-media-open img{width:100%;height:105px;object-fit:cover;border-radius:8px}

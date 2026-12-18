@@ -310,3 +310,45 @@ html,body{width:100%;overflow-x:clip}
  .section-actions{gap:6px}
 }
 @media(min-width:561px) and (max-width:900px){.compact-media-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+/* Final mobile-first compact layout for Documents, Photos and My Library */
+#document-grid.compact-media-grid,#photo-grid.compact-media-grid,#all-grid.compact-media-grid{
+ display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:9px!important;align-items:start;
+}
+#document-grid.compact-media-grid .poster-tile,#photo-grid.compact-media-grid .poster-tile,#all-grid.compact-media-grid .poster-tile{
+ min-width:0!important;padding:5px!important;border-radius:8px!important;
+}
+#document-grid.compact-media-grid .poster-art,#photo-grid.compact-media-grid .poster-art,#all-grid.compact-media-grid .poster-art{
+ width:100%!important;height:auto!important;aspect-ratio:1/1!important;min-height:0!important;border-radius:6px!important;
+}
+#document-grid.compact-media-grid .poster-title,#photo-grid.compact-media-grid .poster-title,#all-grid.compact-media-grid .poster-title{
+ font-size:10px!important;line-height:1.25!important;min-height:0!important;display:block!important;
+}
+#document-grid.compact-media-grid .poster-sub,#photo-grid.compact-media-grid .poster-sub,#all-grid.compact-media-grid .poster-sub{font-size:8px!important}
+#document-grid.compact-media-grid.is-list,#photo-grid.compact-media-grid.is-list,#all-grid.compact-media-grid.is-list{display:flex!important;flex-direction:column!important;gap:5px!important}
+#document-grid.compact-media-grid.is-list .poster-tile,#photo-grid.compact-media-grid.is-list .poster-tile,#all-grid.compact-media-grid.is-list .poster-tile{display:grid!important;grid-template-columns:70px minmax(0,1fr)!important;padding:6px!important}
+#document-grid.compact-media-grid.is-list .poster-art,#photo-grid.compact-media-grid.is-list .poster-art,#all-grid.compact-media-grid.is-list .poster-art{width:70px!important;height:58px!important;aspect-ratio:auto!important}
+.category-art{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;overflow:hidden}
+.category-art:before{content:"";position:absolute;width:95%;aspect-ratio:1;border:1px solid #ffffff35;border-radius:50%;box-shadow:0 0 0 12px #ffffff0c,0 0 0 25px #ffffff08}
+.category-art .category-symbol{position:relative;z-index:1;font-size:clamp(27px,5vw,46px);line-height:1;color:#fff;text-shadow:0 4px 12px #0007}
+.category-art small{position:relative;z-index:1;font-size:8px;font-weight:900;letter-spacing:2px;color:#fff;background:#07111b55;padding:3px 7px;border-radius:20px}
+.category-art-document{background:linear-gradient(135deg,#0ea5e9,#1e3a8a 65%,#172554)}
+.category-art-audio{background:linear-gradient(135deg,#d946ef,#7e22ce 58%,#312e81)}
+.category-art-video{background:linear-gradient(135deg,#fb7185,#be123c 55%,#4c0519)}
+.category-art-image{background:linear-gradient(135deg,#2dd4bf,#0f766e 58%,#134e4a)}
+.category-art-file{background:linear-gradient(135deg,#94a3b8,#475569 60%,#1e293b)}
+.track-icon{position:relative;overflow:hidden;background:linear-gradient(135deg,#d946ef,#7e22ce 55%,#312e81)!important;color:white!important}
+.track-icon:before,.track-icon:after{content:"";position:absolute;top:12px;bottom:12px;width:3px;border-radius:5px;background:#ffffff55;box-shadow:8px 0 #ffffff88,16px 0 #ffffff44,24px 0 #ffffff88}
+.track-icon b{position:relative;z-index:1;font-size:25px;text-shadow:0 2px 8px #0008}
+.track-icon small{position:absolute;bottom:4px;right:7px;font-size:7px;letter-spacing:1.5px;color:#fff}
+.gesture-surface{position:absolute;z-index:3;inset:0 0 48px;touch-action:none;background:transparent}
+.gesture-hud{z-index:5}
+@media(max-width:600px){
+ #document-grid.compact-media-grid,#photo-grid.compact-media-grid,#all-grid.compact-media-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+ #document-grid.compact-media-grid .poster-tile,#photo-grid.compact-media-grid .poster-tile,#all-grid.compact-media-grid .poster-tile{padding:4px!important}
+ #document-grid.compact-media-grid .poster-title,#photo-grid.compact-media-grid .poster-title,#all-grid.compact-media-grid .poster-title{font-size:9px!important}
+}
+@media(min-width:601px) and (max-width:900px){
+ #document-grid.compact-media-grid,#photo-grid.compact-media-grid,#all-grid.compact-media-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}

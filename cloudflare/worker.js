@@ -122,7 +122,7 @@ export default {async fetch(request,env){
  }
 
  if(url.pathname==="/google/stream"&&request.method==="GET"){
-  const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET);if(!t||!t.uid||!t.fileId)return new Response("Link expired or invalid.",{status:403});
+  const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET);if(!t||!t.uid||!t.rowId)return new Response("Link expired or invalid.",{status:403});
   try{
    const file=await googleFileRow(env,t.uid,t.rowId),connection=await getGoogleConnection(env,t.uid,file.provider_connection_id);if(!connection)throw Error("Google account is disconnected.");
    const access=await googleAccess(env,connection),native=!!file.provider_metadata?.native;

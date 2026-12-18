@@ -17,10 +17,10 @@
   <meta name="author" content="Eric Kakooza">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://ericdealshub.github.io/eric-searchable-site/">
-  <link rel="stylesheet" href="assets/css/style.css?v=20261217-2">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261218-3">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/app.js"></script>
+  <script defer src="assets/js/app.js?v=20261218-3"></script>
 </head>
 <body>
   <header class="site-header">
@@ -34,7 +34,6 @@
       <a href="#projects">Projects</a>
       <a href="#articles">Articles</a>
       <a href="#resources">Resources</a>
-      <a href="#media">Media</a>
       <a href="library.html">▶ Online Library</a>
       <a href="media.html" class="nav-media-corner">☁ Media Corner</a>
       <a href="#about">About</a>
@@ -127,40 +126,25 @@
         <a class="text-link" href="#all-content" data-filter-link="resource">Explore resources ↗</a>
       </div>
       <div class="resource-list" id="resourceList">
-        <div class="empty-state">Shared resources will appear here.</div>
-      </div>
-    </section>
-
-    <section class="section section-soft" id="media">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">THE MEDIA LIBRARY</p>
-          <h2>Photos, videos & audio<span class="dot">.</span></h2>
-          <p class="section-copy">A collection of media I've chosen to share publicly. Personal files are kept separately in my private Media Corner.</p>
-        </div>
-        <div><a class="text-link" href="#all-content" data-filter-link="media">View public media ↗</a> &nbsp; <a class="text-link" href="media.html">Open private Media Corner ↗</a></div>
-      </div>
-      <div class="media-grid" id="mediaGrid">
-        <div class="empty-state">Photos, videos and audio will appear here.</div>
+        <div class="empty-state">Templates, guides and downloadable resources will appear here.</div>
       </div>
     </section>
 
     <section class="section all-content-section" id="all-content">
       <div class="section-heading">
         <div>
-          <p class="eyebrow">THE WHOLE LIBRARY</p>
-          <h2>Explore everything<span class="dot">.</span></h2>
-          <p class="section-copy">Search and filter all published content.</p>
+          <p class="eyebrow">PROJECTS, IDEAS & RESOURCES</p>
+          <h2>Explore my work<span class="dot">.</span></h2>
+          <p class="section-copy">Find projects, articles, templates and useful resources.</p>
         </div>
       </div>
       <div class="library-tools">
-        <input id="searchInput" type="search" placeholder="Search projects, articles, files..." aria-label="Search content">
+        <input id="searchInput" type="search" placeholder="Search projects, articles, templates, resources..." aria-label="Search content">
         <div class="filter-chips" id="filterChips">
           <button class="chip active" data-filter="all">All</button>
           <button class="chip" data-filter="project">Projects</button>
           <button class="chip" data-filter="article">Articles</button>
           <button class="chip" data-filter="resource">Resources</button>
-          <button class="chip" data-filter="media">Media</button>
         </div>
       </div>
       <div class="content-grid" id="allGrid">

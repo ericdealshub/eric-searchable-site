@@ -83,14 +83,23 @@
   async function moveOneFile(f,clean){let objectKey=f.object_key;if((f.storage_provider||"r2")==="supabase"){const nextKey=user.id+"/"+[clean,Date.now()+"-"+Math.random().toString(36).slice(2,8),f.name].filter(Boolean).join("/");const moved=await db.storage.from(SUPABASE_BUCKET).move(f.object_key,nextKey);if(moved.error)throw moved.error;objectKey=nextKey;}const r=await db.from("hub_private_files").update({folder_path:clean,object_key:objectKey,updated_at:new Date().toISOString()}).eq("id",f.id);if(r.error)throw r.error;urlCache.delete(String(f.id));}
   async function bulkMove(){const ids=Array.from(selectedIds);if(!ids.length)return;const destination=prompt("Move "+ids.length+" selected files to a folder path. Enter a new folder name/path to create it automatically, or leave blank for the root folder:",folder||"");if(destination===null)return;const clean=destination.split("/").filter(part=>part&&part!=="."&&part!=="..").join("/");const chosen=files.filter(f=>ids.includes(String(f.id)));say("Moving "+chosen.length+" files…");$("mc-bulk-delete").disabled=$("mc-bulk-move").disabled=true;try{let next=0,errors=[];async function worker(){while(next<chosen.length){const f=chosen[next++];try{await moveOneFile(f,clean);}catch(e){errors.push(f.name+": "+e.message);}}}await Promise.all(Array.from({length:Math.min(4,chosen.length)},worker));setSelectionMode(false);await refresh();say(errors.length?"Moved with "+errors.length+" error(s): "+errors.slice(0,2).join("; "):"Moved "+chosen.length+" files to "+(clean||"the root folder")+".",errors.length>0);}finally{$("mc-bulk-delete").disabled=$("mc-bulk-move").disabled=false;}}
   async function getUrl(file){const key=String(file.id),cached=urlCache.get(key);if(cached&&cached.expires>Date.now())return cached.url;let url,ttl;if((file.storage_provider||"r2")==="supabase"){const r=await db.storage.from(SUPABASE_BUCKET).createSignedUrl(file.object_key,3600);if(r.error)throw r.error;url=r.data.signedUrl;ttl=50*60*1000;}else{const d=await api("/api/download-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:file.object_key})});url=d.url;ttl=23*60*60*1000;}urlCache.set(key,{url,expires:Date.now()+ttl});return url;}
+  function closePreview(){
+    const p=$("mc-player");
+    p.querySelectorAll("video,audio").forEach(el=>{try{el.pause();el.removeAttribute("src");el.load();}catch{}});
+    p.querySelectorAll("iframe,img").forEach(el=>{try{el.src="about:blank";}catch{}});
+    p.innerHTML="";
+    p.hidden=true;
+  }
   async function openFile(f,download){
-    if(!download){const preview=$("mc-player");preview.hidden=false;preview.innerHTML="<p class=\"mc-empty\">Preparing secure preview for "+esc(f.name)+"…</p>";preview.scrollIntoView({behavior:"smooth",block:"center"});}
-    let url=await getUrl(f);if(download){url+="&download=1";const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Starting download…</div><progress max='100' value='0'></progress>";$("mc-downloads").hidden=false;$("mc-downloads").appendChild(row);try{await downloadWithProgress(url,f.name,row);row.dataset.active="false";}catch(e){row.dataset.active="false";row.querySelector(".mc-upload-state").textContent="Download failed: "+e.message;throw e;}return;}
-    const p=$("mc-player"),m=mimeOf(f);
-    if(m.startsWith("audio/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><audio controls autoplay src='"+esc(url)+"'></audio>";
-    else if(m.startsWith("video/")){const probe=document.createElement("video"),support=probe.canPlayType(m);p.innerHTML="<strong>"+esc(f.name)+"</strong><small>"+esc(m)+" · "+sizeText(Number(f.size_bytes))+"</small><video controls playsinline preload='metadata' src='"+esc(url)+"'></video><p class='mc-preview-note' id='mc-video-note'>"+(support?"If playback fails, the codec may not be supported.":"This format is not supported by this browser. Download the original to play it in a compatible player.")+"</p><button type='button' class='mc-secondary' data-preview-download='"+esc(f.id)+"'>Download original</button>";const video=p.querySelector("video"),note=p.querySelector("#mc-video-note");video.addEventListener("error",()=>{note.textContent="This browser cannot decode the file or its codec. Download the original and open it with a compatible video player.";note.classList.add("mc-preview-warning");});}
-    else if(m.startsWith("image/"))p.innerHTML="<strong>"+esc(f.name)+"</strong><img style='max-width:100%;max-height:65vh;display:block;margin-top:12px' src='"+esc(url)+"' alt=''>";
-    else{window.open(url,"_blank","noopener");return;}
+    if(!download){const preview=$("mc-player");preview.hidden=false;preview.innerHTML="<p class='mc-empty'>Preparing secure preview for "+esc(f.name)+"…</p>";preview.scrollIntoView({behavior:"smooth",block:"center"});}
+    let url=await getUrl(f);
+    if(download){url+="&download=1";const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Starting download…</div><progress max='100' value='0'></progress>";$("mc-downloads").hidden=false;$("mc-downloads").appendChild(row);try{await downloadWithProgress(url,f.name,row);row.dataset.active="false";}catch(e){row.dataset.active="false";row.querySelector(".mc-upload-state").textContent="Download failed: "+e.message;throw e;}return;}
+    const p=$("mc-player"),m=mimeOf(f),head="<div class='mc-preview-head'><strong>"+esc(f.name)+"</strong><button type='button' class='mc-secondary mc-preview-close' data-close-preview>Close preview ×</button></div>";
+    if(m.startsWith("audio/"))p.innerHTML=head+"<audio controls autoplay src='"+esc(url)+"'></audio>";
+    else if(m.startsWith("video/")){const probe=document.createElement("video"),support=probe.canPlayType(m);p.innerHTML=head+"<small>"+esc(m)+" · "+sizeText(Number(f.size_bytes))+"</small><video controls playsinline preload='metadata' src='"+esc(url)+"'></video><p class='mc-preview-note' id='mc-video-note'>"+(support?"If playback fails, the codec may not be supported.":"This format is not supported by this browser. Download the original to play it in a compatible player.")+"</p><button type='button' class='mc-secondary' data-preview-download='"+esc(f.id)+"'>Download original</button>";const video=p.querySelector("video"),note=p.querySelector("#mc-video-note");video.addEventListener("error",()=>{note.textContent="This browser cannot decode the file or its codec. Download the original and open it with a compatible video player.";note.classList.add("mc-preview-warning");});}
+    else if(m.startsWith("image/"))p.innerHTML=head+"<img style='max-width:100%;max-height:65vh;display:block;margin:12px auto 0' src='"+esc(url)+"' alt='"+esc(f.name)+"'>";
+    else if(m==="application/pdf")p.innerHTML=head+"<iframe title='"+esc(f.name)+"' src='"+esc(url)+"'></iframe>";
+    else{window.open(url,"_blank","noopener");closePreview();return;}
     p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"center"});
   }
   const NOTIFY_PREF = "erics_media_corner_notifications_enabled_v1";
@@ -425,7 +434,12 @@
   });
   $("mc-refresh").addEventListener("click",()=>refresh().catch(e=>say(e.message,true)));
   $("mc-logout").addEventListener("click",async()=>{await db.auth.signOut();location.reload();});
-  $("mc-player").addEventListener("click",async e=>{const b=e.target.closest("[data-preview-download]");if(!b)return;const f=files.find(x=>x.id===b.dataset.previewDownload);if(f)try{await openFile(f,true);}catch(err){say(err.message,true);}});
+  $("mc-player").addEventListener("click",async e=>{
+    if(e.target.closest("[data-close-preview]")){closePreview();say("Preview closed.");return;}
+    const b=e.target.closest("[data-preview-download]");if(!b)return;
+    const f=files.find(x=>x.id===b.dataset.previewDownload);if(f)try{await openFile(f,true);}catch(err){say(err.message,true);}
+  });
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("mc-player").hidden)closePreview();});
   $("mc-select-mode").addEventListener("click",()=>setSelectionMode(!selectionMode));
   $("mc-selection-cancel").addEventListener("click",()=>setSelectionMode(false));
   $("mc-select-all").addEventListener("change",e=>{if(e.target.checked)Array.from(document.querySelectorAll("#mc-files-list [data-file-id]")).forEach(row=>selectedIds.add(row.dataset.fileId));else selectedIds.clear();render();});

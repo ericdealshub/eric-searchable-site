@@ -230,6 +230,36 @@
     });
   }
 
+  function openMediaViewer(url, alt = "Project image") {
+    const dialog = $("mediaViewerDialog");
+    const image = $("mediaViewerImage");
+    if (!dialog || !image || !url) return;
+    image.src = url;
+    image.alt = alt;
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function setupMediaViewer() {
+    const dialog = $("mediaViewerDialog");
+    const image = $("mediaViewerImage");
+    const close = $("mediaViewerClose");
+    if (!dialog || !image || !close) return;
+
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", event => {
+      if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("close", () => image.removeAttribute("src"));
+
+    $("dialogBody").addEventListener("click", event => {
+      const media = event.target.closest("[data-fullscreen-image]");
+      if (media) {
+        event.preventDefault();
+        openMediaViewer(media.dataset.fullscreenImage, media.alt || "Project image");
+      }
+    });
+  }
+
   function openEntry(id) {
     const item = entries.find(x => x.id === id);
     if (!item) return;
@@ -238,7 +268,7 @@
 
     const attachment = item.file_url
       ? item.file_type?.startsWith("image/")
-        ? `<img class="dialog-image" src="${escapeHTML(item.file_url)}" alt="">`
+        ? `<img class="dialog-image fullscreen-media-trigger" data-fullscreen-image="${escapeHTML(item.file_url)}" src="${escapeHTML(item.file_url)}" alt="Attached project image" tabindex="0" role="button" aria-label="Open image full screen">`
         : item.file_type?.startsWith("video/")
           ? `<video class="dialog-media" src="${escapeHTML(item.file_url)}" controls></video>`
           : item.file_type?.startsWith("audio/")
@@ -251,10 +281,10 @@
       <h2>${escapeHTML(item.title)}</h2>
       <p class="dialog-summary">${escapeHTML(item.summary || "")}</p>
       ${item.cover_url
-        ? `<img class="dialog-image" src="${escapeHTML(item.cover_url)}" alt="">`
+        ? `<img class="dialog-image fullscreen-media-trigger" data-fullscreen-image="${escapeHTML(item.cover_url)}" src="${escapeHTML(item.cover_url)}" alt="Project cover image" tabindex="0" role="button" aria-label="Open cover image full screen">`
         : ""}
       ${attachment}
-      ${(item.gallery_urls || []).length ? `<div class="showcase-gallery">${item.gallery_urls.map(url => `<img src="${escapeHTML(url)}" alt="${escapeHTML(item.title)} screenshot" loading="lazy">`).join("")}</div>` : ""}
+      ${(item.gallery_urls || []).length ? `<div class="showcase-gallery">${item.gallery_urls.map((url,i) => `<img class="fullscreen-media-trigger" data-fullscreen-image="${escapeHTML(url)}" src="${escapeHTML(url)}" alt="${escapeHTML(item.title)} screenshot ${i+1}" loading="lazy" tabindex="0" role="button" aria-label="Open screenshot ${i+1} full screen">`).join("")}</div>` : ""}
       <div class="dialog-text">${body}</div>
       <div class="showcase-actions dialog-actions">${[item.demo_url ? `<a class="showcase-action primary" href="${escapeHTML(item.demo_url)}" target="_blank" rel="noopener">Open live project ↗</a>` : "", item.source_url ? `<a class="showcase-action" href="${escapeHTML(item.source_url)}" target="_blank" rel="noopener">View source code ↗</a>` : "", item.download_url ? `<a class="showcase-action" href="${escapeHTML(item.download_url)}" target="_blank" rel="noopener">Download template / file ↗</a>` : ""].filter(Boolean).join("")}</div>
       ${item.external_url

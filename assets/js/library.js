@@ -226,6 +226,43 @@
   const p=e.target.closest("[data-play]");if(p&&p.id!=="hero-play"){const f=files.find(x=>String(x.id)===p.dataset.play);if(f)play(f);}
  });
  $("hero-play").addEventListener("click",()=>{const f=files.find(x=>String(x.id)===$("hero-play").dataset.play);if(f)play(f);});
+
+ let playerAudioContext=null,playerAudioSource=null,playerGain=null,gestureStart=null;
+ function setVideoBrightness(value){
+  const video=$("player-stage").querySelector("video");if(!video)return;
+  const n=Math.max(.3,Math.min(1.8,Number(value)/100));video.style.filter="brightness("+n+")";
+  const out=$("[data-brightness-value]");if(out)out.textContent=Math.round(n*100)+"%";
+  const slider=$("[data-brightness]");if(slider)slider.value=String(Math.round(n*100));
+ }
+ async function setVideoVolume(value){
+  const media=$("player-stage").querySelector("video,audio");if(!media)return;
+  const n=Math.max(0,Math.min(2,Number(value)/100));
+  const out=$("[data-volume-value]");if(out)out.textContent=Math.round(n*100)+"%";
+  const slider=$("[data-volume]");if(slider)slider.value=String(Math.round(n*100));
+  try{
+   if(n>1&&!playerGain){
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    if(!AudioCtx)throw Error("Audio boost is not supported in this browser.");
+    playerAudioContext=new AudioCtx();
+    playerAudioSource=playerAudioContext.createMediaElementSource(media);
+    playerGain=playerAudioContext.createGain();
+    playerAudioSource.connect(playerGain);playerGain.connect(playerAudioContext.destination);
+    media.volume=1;
+   }
+   if(playerGain){await playerAudioContext.resume();playerGain.gain.setTargetAtTime(n,playerAudioContext.currentTime,.04);media.volume=1;}
+   else media.volume=Math.min(1,n);
+  }catch(err){
+   console.warn("Volume boost unavailable:",err);
+   media.volume=Math.min(1,n);
+   if(out)out.textContent=Math.min(100,Math.round(n*100))+"% (device limit)";
+   if(n>1)toast("Volume boost is unavailable for this file or browser. Standard volume remains available.");
+  }
+ }
+ function closePlayerAudio(){
+  try{if(playerAudioContext&&playerAudioContext.state!=="closed")playerAudioContext.close();}catch(_){}
+  playerAudioContext=null;playerAudioSource=null;playerGain=null;gestureStart=null;
+ }
+
  $("player-stage").addEventListener("click",e=>{
   const media=$("player-stage").querySelector("video,audio");
   const pdfCanvas=e.target.closest("#pdf-pages canvas[data-page]");
@@ -317,8 +354,32 @@
    }
   }
  },{passive:true});
+ $("player-stage").addEventListener("input",e=>{
+  if(e.target.matches("[data-brightness]"))setVideoBrightness(e.target.value);
+  if(e.target.matches("[data-volume]"))setVideoVolume(e.target.value);
+ });
+ $("player-stage").addEventListener("change",e=>{
+  if(e.target.matches("[data-video-fit]")){const v=$("player-stage").querySelector("video");if(v)v.style.objectFit=e.target.value;}
+  if(e.target.matches("[data-video-ratio]")){const box=$("player-stage").querySelector(".video-viewport");if(box)box.style.aspectRatio=e.target.value==="auto"?"":e.target.value;}
+ });
+ $("player-stage").addEventListener("touchstart",e=>{
+  const video=$("player-stage").querySelector("video"),box=$("player-stage").querySelector(".video-viewport");
+  if(!video||!box||!e.touches||e.touches.length!==1||!box.contains(e.target))return;
+  const t=e.touches[0],r=box.getBoundingClientRect();
+  gestureStart={x:t.clientX,y:t.clientY,side:t.clientX<r.left+r.width/2?"left":"right",time:Date.now()};
+ },{passive:true});
+ $("player-stage").addEventListener("touchend",e=>{
+  if(!gestureStart||!e.changedTouches.length)return;
+  const start=gestureStart;gestureStart=null;const t=e.changedTouches[0],dy=t.clientY-start.y,dx=t.clientX-start.x;
+  if(Math.abs(dy)<28||Math.abs(dy)<Math.abs(dx)*1.25||Date.now()-start.time>1100)return;
+  const slider=start.side==="left"?$("[data-brightness]"):$("[data-volume]");
+  if(!slider)return;
+  const next=Math.max(Number(slider.min),Math.min(Number(slider.max),Number(slider.value)+(dy<0?10:-10)));
+  if(start.side==="left")setVideoBrightness(next);else setVideoVolume(next);
+  const hud=$(".gesture-hud");if(hud){hud.textContent=(start.side==="left"?"☼ ":"🔊 ")+Math.round(next)+"%";hud.classList.add("visible");clearTimeout(hud._hideTimer);hud._hideTimer=setTimeout(()=>hud.classList.remove("visible"),850);}
+ },{passive:true});
  $("player-stage").addEventListener("change",e=>{if(e.target.matches("[data-rate]")){const m=$("player-stage").querySelector("video,audio");if(m)m.playbackRate=Number(e.target.value);}});
- $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});$("player-stage").innerHTML="";if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});pdfDoc=null;pdfRendering=false;pdfPage=1;pdfScale=1;pdfFitScale=1;pdfFocusMode=false;pdfPinchStart=null;pdfPinchCurrent=null;pdfTouchStart=null;if(pdfGestureFrame)cancelAnimationFrame(pdfGestureFrame);pdfGestureFrame=0;$("player-stage").classList.remove("pdf-focus-mode","pdf-reading-mode","pdf-fullscreen-fallback");officeViewUrl="";if(epubBook){try{epubBook.destroy();}catch(_){ }epubBook=null;}window.__hubEpubRendition=null;$("player-modal").hidden=true;});
+ $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});closePlayerAudio();$("player-stage").innerHTML="";if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});pdfDoc=null;pdfRendering=false;pdfPage=1;pdfScale=1;pdfFitScale=1;pdfFocusMode=false;pdfPinchStart=null;pdfPinchCurrent=null;pdfTouchStart=null;if(pdfGestureFrame)cancelAnimationFrame(pdfGestureFrame);pdfGestureFrame=0;$("player-stage").classList.remove("pdf-focus-mode","pdf-reading-mode","pdf-fullscreen-fallback");officeViewUrl="";if(epubBook){try{epubBook.destroy();}catch(_){ }epubBook=null;}window.__hubEpubRendition=null;$("player-modal").hidden=true;});
  $("player-modal").addEventListener("click",e=>{if(e.target===$("player-modal"))$("player-close").click();});
  async function init(){try{const c=client(),r=await c.auth.getSession();if(r.data.session)await enter(r.data.session.user);c.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"&&!session){$("lib-app").hidden=true;$("lib-login").hidden=false;$("lib-signout").hidden=true;}});}catch(e){$("lib-login-message").textContent=e.message||"Unable to load library.";}}
  init();

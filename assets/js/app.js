@@ -42,7 +42,7 @@
     const cover = item.cover_url ||
       (item.file_type?.startsWith("image/") ? item.file_url : "");
     const image = cover
-      ? `<img src="${escapeHTML(cover)}" alt="" loading="lazy">`
+      ? `<img src="${escapeHTML(cover)}" alt="${escapeHTML(item.title)} cover photo" loading="lazy" data-card-fullscreen="${escapeHTML(cover)}">`
       : `<div class="card-placeholder">${fileIcon(item.file_type || "")}</div>`;
     const actions = [
       item.demo_url ? `<a class="showcase-action primary" href="${escapeHTML(item.demo_url)}" target="_blank" rel="noopener">Live demo ↗</a>` : "",
@@ -300,6 +300,13 @@
   }
 
   document.addEventListener("click", e => {
+    const cardImage = e.target.closest("[data-card-fullscreen]");
+    if (cardImage) {
+      e.preventDefault();
+      openMediaViewer(cardImage.dataset.cardFullscreen, cardImage.alt || "Project cover photo");
+      return;
+    }
+
     const open = e.target.closest("[data-open]");
 
     if (open) {

@@ -158,3 +158,13 @@ html,body{width:100%;overflow-x:clip}
 .player-stage.pdf-focus-mode:fullscreen .pdf-pages canvas:not(.is-active),.player-stage.pdf-focus-mode:-webkit-full-screen .pdf-pages canvas:not(.is-active){display:none!important}
 .player-stage.pdf-focus-mode:fullscreen .pdf-pages canvas.is-active,.player-stage.pdf-focus-mode:-webkit-full-screen .pdf-pages canvas.is-active{max-width:none!important;max-height:none!important;width:auto!important;height:auto!important;margin:0 auto 12px!important;object-fit:contain;cursor:grab}
 @media(max-width:600px){.pdf-toolbar{gap:5px}.pdf-gesture-hint{font-size:9px}.pdf-pages{padding:8px}}
+
+/* Dedicated single-page PDF reading mode with stable touch interaction */
+.pdf-reading-mode{height:min(78vh,850px);min-height:380px;display:flex;flex-direction:column;gap:6px;overflow:hidden;background:#080b12}
+.pdf-reading-mode .pdf-toolbar{flex:0 0 auto;position:relative;top:auto;z-index:5;padding:8px 5px;background:#101828}
+.pdf-reading-mode .pdf-pages{flex:1 1 auto;min-height:0;height:auto;width:100%;overflow:auto;display:block;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;scroll-behavior:auto}
+.pdf-reading-mode .pdf-pages canvas[data-page]:not(.is-active){display:none!important}
+.pdf-reading-mode .pdf-pages canvas[data-page].is-active{display:block!important;max-width:none!important;max-height:none!important;object-fit:initial;cursor:grab;touch-action:pan-x pan-y}
+.pdf-reading-mode .pdf-pages canvas[data-page].is-active:active{cursor:grabbing}
+.pdf-reading-mode .pdf-gesture-hint{font-size:10px}
+@media(max-width:600px){.pdf-reading-mode{height:calc(100dvh - 150px);min-height:300px}.pdf-reading-mode .pdf-toolbar{gap:5px}.pdf-reading-mode .pdf-pages{padding:6px}}

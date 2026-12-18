@@ -21,7 +21,22 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
   <script defer src="assets/js/app.js?v=20261218-4"></script>
-</head>
+<link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Eric Hub"><script>
+(function(){
+ const scope="/eric-searchable-site/";
+ if("serviceWorker" in navigator && location.protocol==="https:"){
+  addEventListener("load",()=>navigator.serviceWorker.register(scope+"service-worker.js",{scope}).catch(e=>console.warn("Offline support unavailable",e)));
+ }
+ let promptEvent=null;
+ addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault();promptEvent=e;
+  let b=document.getElementById("pwa-install");
+  if(!b){b=document.createElement("button");b.id="pwa-install";b.type="button";b.textContent="＋ Install app";b.style.cssText="position:fixed;right:14px;bottom:16px;z-index:9999;border:1px solid #65738a;border-radius:999px;padding:11px 16px;background:#e8c879;color:#101828;font-weight:700;box-shadow:0 6px 22px #0005";document.body.appendChild(b);}
+  b.hidden=false;b.onclick=async()=>{if(!promptEvent)return;promptEvent.prompt();await promptEvent.userChoice;promptEvent=null;b.remove();};
+ });
+ addEventListener("appinstalled",()=>document.getElementById("pwa-install")?.remove());
+})();
+</script></head>
 <body>
   <header class="site-header">
     <a class="brand" href="#home">

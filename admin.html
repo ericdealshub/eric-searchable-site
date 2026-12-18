@@ -10,10 +10,10 @@
   <meta name="theme-color" content="#101828"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Admin Dashboard | Eric's Web Hub</title>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261218-13">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261218-14">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/admin.js?v=20261218-12"></script>
+  <script defer src="assets/js/admin.js?v=20261218-13"></script>
 </head>
 <body class="admin-body">
   <header class="site-header admin-header"><a class="brand" href="index.html"><span class="brand-mark">E</span><span>Eric's <b>Web Hub</b><small>PRIVATE PUBLISHING</small></span></a><a class="text-link" href="index.html">← View public site</a></header>
@@ -23,43 +23,71 @@
     <section class="dashboard" id="dashboard" hidden>
       <div class="dashboard-top"><div><p class="eyebrow">CONTENT MANAGEMENT</p><h1>Your publishing desk<span class="dot">.</span></h1><p class="muted">Create, update and manage what appears on your public hub.</p></div><button class="btn btn-outline" id="logoutBtn">Sign out</button></div>
       <div class="dashboard-stats"><div><strong id="totalCount">0</strong><span>All entries</span></div><div><strong id="publishedCount">0</strong><span>Published</span></div><div><strong id="draftCount">0</strong><span>Drafts</span></div></div>
-      <section class="admin-card profile-editor-card">
-        <div class="card-heading"><div><p class="eyebrow">YOUR PUBLIC BIO</p><h2>Profile & qualifications</h2></div><span class="folder-symbol">✦</span></div>
-        <p class="muted">Add your profile photo, short biography and qualifications. Only details you save here appear on the public About section.</p>
+      <div class="admin-action-cards">
+        <button type="button" class="admin-action-card" id="openProfileEditor">
+          <span class="admin-action-icon">✦</span><span><b>Edit public profile</b><small>Photo, biography and qualifications</small></span><span class="admin-action-arrow">→</span>
+        </button>
+        <button type="button" class="admin-action-card primary" id="openContentEditor">
+          <span class="admin-action-icon">＋</span><span><b>Create new content</b><small>Projects, articles, templates and resources</small></span><span class="admin-action-arrow">→</span>
+        </button>
+      </div>
+      <section class="admin-card profile-editor-card" id="profileEditorPanel" hidden>
+        <div class="card-heading"><div><p class="eyebrow">YOUR PUBLIC BIO</p><h2>Profile & qualifications</h2></div><button class="text-link" type="button" id="closeProfileEditor">Close ✕</button></div>
+        <p class="muted">Complete the sections you need. You can leave optional details blank.</p>
         <form id="profileForm" class="stack-form">
-          <label>Display name<input id="profileDisplayName" maxlength="100" placeholder="e.g. Eric Kakooza"></label>
-          <label>Short biography<textarea id="profileBiography" rows="4" maxlength="1000" placeholder="Write a short professional introduction about yourself."></textarea></label>
-          <label>Profile photo<input id="profilePhotoFile" type="file" accept="image/*"></label>
-          <div id="profilePhotoPreview" class="profile-admin-preview" hidden></div>
-          <div class="profile-photo-controls">
-            <button class="btn btn-danger profile-photo-remove" type="button" id="removeProfilePhotoBtn" hidden>Delete current profile photo</button>
-            <button class="btn profile-photo-clear" type="button" id="clearSelectedProfilePhotoBtn" hidden>Cancel selected photo</button>
-          </div>
-          <label>Qualifications / certificates <span class="muted inline-hint">(one per line)</span><textarea id="profileQualifications" rows="5" placeholder="e.g. Certificate in ...&#10;Completed ... course&#10;Award ..."></textarea></label>
-          <label>Upload certificate files <span class="muted inline-hint">(optional; select multiple)</span><input id="qualificationFiles" type="file" multiple accept="image/*,.pdf,.doc,.docx"></label>
-          <div id="qualificationFilePreview" class="file-preview" hidden></div>
-          <button class="btn btn-primary" type="submit" id="saveProfileBtn">Save profile →</button>
+          <section class="form-phase" data-profile-phase="0">
+            <p class="form-phase-label">STEP 1 OF 2 · BASIC PROFILE</p>
+            <label>Display name<input id="profileDisplayName" maxlength="100" placeholder="e.g. Eric Kakooza"></label>
+            <label>Short biography <span class="muted inline-hint">(optional)</span><textarea id="profileBiography" rows="4" maxlength="1000" placeholder="A short professional introduction."></textarea></label>
+            <div class="form-phase-actions"><span></span><button class="btn btn-primary" type="button" data-profile-next>Next: photo & qualifications →</button></div>
+          </section>
+          <section class="form-phase" data-profile-phase="1" hidden>
+            <p class="form-phase-label">STEP 2 OF 2 · PHOTO & QUALIFICATIONS</p>
+            <label>Profile photo <span class="muted inline-hint">(optional)</span><input id="profilePhotoFile" type="file" accept="image/*"></label>
+            <div id="profilePhotoPreview" class="profile-admin-preview" hidden></div>
+            <div class="profile-photo-controls">
+              <button class="btn btn-danger profile-photo-remove" type="button" id="removeProfilePhotoBtn" hidden>Delete current profile photo</button>
+              <button class="btn profile-photo-clear" type="button" id="clearSelectedProfilePhotoBtn" hidden>Cancel selected photo</button>
+            </div>
+            <label>Qualifications / certificates <span class="muted inline-hint">(optional; one per line)</span><textarea id="profileQualifications" rows="4" placeholder="Add qualifications if you have them."></textarea></label>
+            <label>Upload certificate files <span class="muted inline-hint">(optional)</span><input id="qualificationFiles" type="file" multiple accept="image/*,.pdf,.doc,.docx"></label>
+            <div id="qualificationFilePreview" class="file-preview" hidden></div>
+            <div class="form-phase-actions"><button class="btn btn-outline" type="button" data-profile-back>← Back</button><button class="btn btn-primary" type="submit" id="saveProfileBtn">Save profile →</button></div>
+          </section>
           <p class="form-message" id="profileMessage"></p>
         </form>
       </section>
       <div class="admin-layout">
-        <section class="admin-card editor-card"><div class="card-heading"><div><p class="eyebrow">PUBLISH SOMETHING</p><h2 id="editorTitle">Create new content</h2></div><button class="text-link" type="button" id="resetForm">Clear form</button></div>
+        <section class="admin-card editor-card" id="contentEditorPanel" hidden>
+          <div class="card-heading"><div><p class="eyebrow">PUBLISH SOMETHING</p><h2 id="editorTitle">Create new content</h2></div><button class="text-link" type="button" id="resetForm">Close ✕</button></div>
           <form id="contentForm" class="stack-form">
             <input type="hidden" id="entryId">
-            <label>Content type<select id="kind" required><option value="project">Project / case study</option><option value="article">Article / tutorial</option><option value="template">Template</option><option value="resource">Resource / guide</option></select></label>
-            <label>Title<input id="title" maxlength="120" required placeholder="Give it a clear title"></label>
-            <label>Short description<textarea id="summary" rows="3" maxlength="300" required placeholder="A short introduction shown on cards"></textarea></label>
-            <label>Category<input id="category" maxlength="60" placeholder="e.g. Web development, Education, Design"></label>
-            <label>Full article / details<textarea id="body" rows="7" placeholder="Write the full article, project details or notes here."></textarea></label>
-            <label>Tags <span class="muted inline-hint">(comma separated)</span><input id="tags" placeholder="HTML, CSS, JavaScript"></label>
-            <div class="upload-box"><div><strong>Attach a file</strong><p class="muted">Photos, videos, audio and documents (PDF, DOCX, ZIP, etc.). Maximum 50 MB per file on the free plan.</p></div><input id="file" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,.csv"></div>
-            <label>Cover image <span class="muted inline-hint">(main thumbnail / preview)</span><input id="cover" type="file" accept="image/*"></label><label>Gallery screenshots <span class="muted inline-hint">(optional; select multiple project images)</span><input id="gallery" type="file" accept="image/*" multiple></label>
-            <div class="showcase-fields"><p class="showcase-fields-title">Project & resource links</p><label>Live demo / website URL<input id="demoUrl" type="url" placeholder="https://your-live-project..."></label><label>Source code / GitHub URL<input id="sourceUrl" type="url" placeholder="https://github.com/..."></label><label>Template / download URL<input id="downloadUrl" type="url" placeholder="https://..."></label><label>Additional related link<input id="externalUrl" type="url" placeholder="Documentation, reference or related page"></label></div>
-            <div id="filePreview" class="file-preview" hidden></div><div id="galleryPreview" class="file-preview" hidden></div><div id="savedMediaPreview" class="saved-media-preview" hidden></div>
-            <label class="publish-toggle"><input id="published" type="checkbox" checked><span><b>Publish immediately</b><small>Turn this off to save as a private draft.</small></span></label>
-            <button class="btn btn-primary" id="saveBtn" type="submit">Publish content →</button><p class="form-message" id="saveMessage"></p>
+            <section class="form-phase" data-content-phase="0">
+              <p class="form-phase-label">STEP 1 OF 3 · BASIC INFORMATION</p>
+              <label>Content type<select id="kind" required><option value="project">Project / case study</option><option value="article">Article / tutorial</option><option value="template">Template</option><option value="resource">Resource / guide</option></select></label>
+              <label>Title<input id="title" maxlength="120" required placeholder="Give it a clear title"></label>
+              <label>Short description<textarea id="summary" rows="3" maxlength="300" required placeholder="A short introduction shown on cards"></textarea></label>
+              <label>Category <span class="muted inline-hint">(optional)</span><input id="category" maxlength="60" placeholder="e.g. Web development, Education, Design"></label>
+              <div class="form-phase-actions"><span></span><button class="btn btn-primary" type="button" data-content-next>Next: content details →</button></div>
+            </section>
+            <section class="form-phase" data-content-phase="1" hidden>
+              <p class="form-phase-label">STEP 2 OF 3 · CONTENT DETAILS</p>
+              <label>Full article / project details <span class="muted inline-hint">(optional)</span><textarea id="body" rows="7" placeholder="Add more information if needed."></textarea></label>
+              <label>Tags <span class="muted inline-hint">(optional; comma separated)</span><input id="tags" placeholder="HTML, CSS, JavaScript"></label>
+              <div class="form-phase-actions"><button class="btn btn-outline" type="button" data-content-back>← Back</button><button class="btn btn-primary" type="button" data-content-next>Next: media & publishing →</button></div>
+            </section>
+            <section class="form-phase" data-content-phase="2" hidden>
+              <p class="form-phase-label">STEP 3 OF 3 · MEDIA & PUBLISHING</p>
+              <div class="upload-box"><div><strong>Attach a file <span class="muted inline-hint">(optional)</span></strong><p class="muted">Photos, videos, audio and documents. Maximum 50 MB per file on the free plan.</p></div><input id="file" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,.csv"></div>
+              <label>Cover image <span class="muted inline-hint">(optional main thumbnail)</span><input id="cover" type="file" accept="image/*"></label>
+              <label>Gallery screenshots <span class="muted inline-hint">(optional; select multiple)</span><input id="gallery" type="file" accept="image/*" multiple></label>
+              <div class="showcase-fields"><p class="showcase-fields-title">Project & resource links <span class="muted">(all optional)</span></p><label>Live demo / website URL<input id="demoUrl" type="url" placeholder="https://your-live-project..."></label><label>Source code / GitHub URL<input id="sourceUrl" type="url" placeholder="https://github.com/..."></label><label>Template / download URL<input id="downloadUrl" type="url" placeholder="https://..."></label><label>Additional related link<input id="externalUrl" type="url" placeholder="Documentation, reference or related page"></label></div>
+              <div id="filePreview" class="file-preview" hidden></div><div id="galleryPreview" class="file-preview" hidden></div><div id="savedMediaPreview" class="saved-media-preview" hidden></div>
+              <label class="publish-toggle"><input id="published" type="checkbox" checked><span><b>Publish immediately</b><small>Turn this off to save as a private draft.</small></span></label>
+              <div class="form-phase-actions"><button class="btn btn-outline" type="button" data-content-back>← Back</button><button class="btn btn-primary" id="saveBtn" type="submit">Publish content →</button></div>
+            </section>
+            <p class="form-message" id="saveMessage"></p>
           </form>
-
         </section>
         <section class="admin-card entries-card"><div class="card-heading"><div><p class="eyebrow">YOUR CONTENT</p><h2>Manage entries</h2></div><button class="btn btn-small btn-outline" id="refreshBtn">Refresh</button></div><div id="entriesList" class="entries-list"><p class="muted">Loading entries…</p></div></section>
       </div>

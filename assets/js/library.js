@@ -29,7 +29,7 @@
  function render(){
   const videos=files.filter(f=>mime(f).startsWith("video/")),audio=files.filter(f=>mime(f).startsWith("audio/")),images=files.filter(f=>mime(f).startsWith("image/")),documents=files.filter(isDocument);
   $("lib-count").textContent=files.length+" titles";
-  renderSection("recent-row",files,f=>card(f,true),"recent-more",6);
+  renderSection("recent-row",files,f=>card(f,true),"recent-more",3);
   renderSection("movie-grid",videos,f=>card(f),"movie-more");
   const music=$("music-list"),musicExpanded=expandedSections.has("music-list");
   music.innerHTML=(musicExpanded?audio:audio.slice(0,sectionLimit)).map((f,i)=>'<div class="track" data-play="'+esc(f.id)+'"><span class="track-icon">♫</span><span class="track-main"><strong class="track-title" title="'+esc(f.name)+'">'+esc(f.name)+'</strong><small class="track-sub">Track '+String(i+1).padStart(2,"0")+' · '+size(Number(f.size_bytes))+'</small></span><span class="track-time">▶</span></div>').join("")||empty("No music yet. Upload audio files in Media Corner.");
@@ -51,7 +51,7 @@
   $("library-breadcrumbs").innerHTML='<button type="button" data-library-home>⌂ Home</button>'+(currentFolder?currentFolder.split("/").map((part,i,arr)=>' <span>›</span> <button type="button" data-library-crumb="'+esc(arr.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join(""):"");
   const folderMarkup=dirs.map(p=>'<button type="button" class="library-folder" data-library-folder="'+esc(p)+'"><span>📁</span><span><strong>'+esc(p.split("/").pop())+'</strong><small>Open folder</small></span><span>›</span></button>').join("");
   const direct=eligible.filter(f=>!currentFolder?(f.folder_path||"")==="":(f.folder_path||"")===currentFolder);
-  const expanded=expandedSections.has("all-grid"),limit=24;
+  const expanded=expandedSections.has("all-grid"),limit=12;
   $("all-grid").innerHTML=folderMarkup+(expanded?direct:direct.slice(0,limit)).map(f=>card(f)).join("");
   const more=$("all-more");more.hidden=dirs.length+direct.length<=limit;more.textContent=expanded?"Show less":"Load more ("+(dirs.length+direct.length)+")";more.dataset.section="all-grid";
   queueThumbnails($("all-grid"));

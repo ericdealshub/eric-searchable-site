@@ -251,7 +251,7 @@
    const t=e.changedTouches[0],dx=t.clientX-start.x,dy=t.clientY-start.y,host=$("pdf-pages"),canvas=host.querySelector('canvas[data-page="'+pdfPage+'"]');
    const zoomed=canvas&&Number(canvas.dataset.gestureScale||1)>1.08;
    const verticalScroll=Math.abs(host.scrollTop-start.top)>8;
-   const horizontalSwipe=!verticalScroll&&Math.abs(dx)>100&&Math.abs(dx)>Math.abs(dy)*1.8&&Date.now()-start.at<900;
+   const horizontalSwipe=!verticalScroll&&Math.abs(dx)>140&&Math.abs(dy)<40&&Math.abs(dx)>Math.abs(dy)*2.5&&Date.now()-start.at<700;
    if(horizontalSwipe&&!zoomed&&!pdfRendering){
     const atHorizontalEdge=(dx<0?host.scrollLeft+host.clientWidth>=host.scrollWidth-16:host.scrollLeft<=16);
     if(atHorizontalEdge){

@@ -365,7 +365,7 @@
  });
  $("player-stage").addEventListener("change",e=>{
   if(e.target.matches("[data-video-fit]")){const v=$("player-stage").querySelector("video");if(v)v.style.objectFit=e.target.value;}
-  if(e.target.matches("[data-video-ratio]")){const box=$("player-stage").querySelector(".video-viewport");if(box)box.style.aspectRatio=e.target.value==="auto"?"":e.target.value;}
+  if(e.target.matches("[data-video-ratio]")){const box=$("player-stage").querySelector(".video-viewport");if(box){box.style.aspectRatio=e.target.value==="auto"?"":e.target.value;box.style.height=e.target.value==="auto"?"100%":"auto";box.style.flex=e.target.value==="auto"?"1 1 auto":"0 1 auto";}}
  });
  $("player-stage").addEventListener("touchstart",e=>{
   const video=$("player-stage").querySelector("video"),box=$("player-stage").querySelector(".video-viewport");

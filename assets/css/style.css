@@ -864,3 +864,32 @@ button,a,input,select,textarea{touch-action:manipulation}
   .showcase-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}
   .saved-media-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+
+/* FORCE COMPACT SCREENSHOTS INSIDE THE PROJECT DETAILS DIALOG */
+.content-dialog .showcase-gallery{
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:7px !important;
+  align-items:start !important;
+  margin:14px 0 !important;
+}
+.content-dialog .showcase-gallery img{
+  display:block !important;
+  width:100% !important;
+  height:76px !important;
+  min-height:0 !important;
+  max-height:76px !important;
+  aspect-ratio:auto !important;
+  object-fit:cover !important;
+  border-radius:7px !important;
+}
+@media(min-width:700px){
+  .content-dialog .showcase-gallery{
+    grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  }
+  .content-dialog .showcase-gallery img{
+    height:82px !important;
+    max-height:82px !important;
+  }
+}

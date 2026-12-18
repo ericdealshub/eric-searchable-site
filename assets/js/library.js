@@ -220,6 +220,11 @@
  $("lib-signout").addEventListener("click",async()=>{await db.auth.signOut();user=null;files=[];$("lib-app").hidden=true;$("lib-login").hidden=false;$("lib-signout").hidden=true;$("lib-account-label").textContent="Private library";});
  $("lib-search").addEventListener("input",renderAll);$("lib-filter").addEventListener("change",renderAll);
  document.addEventListener("click",e=>{
+  const more=e.target.closest("[data-section]");
+  if(more){const key=more.dataset.section;if(expandedSections.has(key))expandedSections.delete(key);else expandedSections.add(key);if(key==="all-grid")renderAll();else render();return;}
+  const layout=e.target.closest("[data-layout]");
+  if(layout){const group=layout.closest("[data-layout-target]"),target=$(group.dataset.layoutTarget);if(target){target.classList.toggle("is-list",layout.dataset.layout==="list");target.classList.toggle("is-grid",layout.dataset.layout==="grid");group.querySelectorAll("[data-layout]").forEach(b=>b.classList.toggle("active",b===layout));}return;}
+
   const home=e.target.closest("[data-library-home]");if(home){currentFolder="";renderAll();return;}
   const crumb=e.target.closest("[data-library-crumb]");if(crumb){currentFolder=crumb.dataset.libraryCrumb||"";renderAll();return;}
   const dir=e.target.closest("[data-library-folder]");if(dir){currentFolder=dir.dataset.libraryFolder||"";renderAll();return;}

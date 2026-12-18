@@ -362,3 +362,9 @@ html,body{width:100%;overflow-x:clip}
 #all-grid.compact-media-grid .library-folder>span:last-child{display:none}
 #all-grid.compact-media-grid.is-list .library-folder{min-height:0;display:flex;flex-direction:row;justify-content:flex-start;text-align:left;padding:8px}
 #all-grid.compact-media-grid.is-list .library-folder>span:nth-child(2){flex:1}
+
+.library-breadcrumbs{justify-content:space-between;gap:8px}
+.library-breadcrumbs .breadcrumb-path{display:flex;align-items:center;flex-wrap:wrap;gap:7px;min-width:0;flex:1}
+.library-breadcrumbs .folder-layout-toggle{flex:0 0 auto;margin-left:auto}
+.library-breadcrumbs .folder-layout-toggle button{min-width:31px;height:29px;padding:4px 8px}
+@media(max-width:420px){.library-breadcrumbs{align-items:flex-start}.library-breadcrumbs .folder-layout-toggle{margin-left:auto}}

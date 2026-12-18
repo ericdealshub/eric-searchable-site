@@ -11,10 +11,22 @@
  async function mediaUrl(f){const key=String(f.id);if(urls.has(key)&&(urlExpiry.get(key)||0)>Date.now())return urls.get(key);let url,ttl;if(f.storage_provider==="supabase"){const r=await db.storage.from(BUCKET).createSignedUrl(f.object_key,3600);if(r.error)throw r.error;url=r.data.signedUrl;ttl=50*60*1000;}else{const jwt=await token(),r=await fetch(String(cfg.MEDIA_API_URL||"").replace(/\/$/,"")+"/api/download-token",{method:"POST",headers:{Authorization:"Bearer "+jwt,"Content-Type":"application/json"},body:JSON.stringify({key:f.object_key})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Could not open this file.");url=d.url;ttl=23*60*60*1000;}urls.set(key,url);urlExpiry.set(key,Date.now()+ttl);return url;}
  function isDocument(f){const m=mime(f),ext=f.name.split(".").pop().toLowerCase();return m==="application/pdf"||m.startsWith("text/")||/^(doc|docx|rtf|epub|ppt|pptx|xls|xlsx|odt|ods)$/.test(ext);}
  function icon(f){const m=mime(f);return m.startsWith("video/")?"▶":m.startsWith("audio/")?"♫":m.startsWith("image/")?"▧":isDocument(f)?"▤":"↗";}
+ function artwork(kind,ext){
+  const themes={
+   document:{a:"#3b82f6",b:"#172554",icon:'<path d="M28 15h34l14 14v50H28z" fill="#eff6ff"/><path d="M62 15v15h14" fill="#bfdbfe"/><path d="M38 43h27M38 53h27M38 63h19" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>'},
+   audio:{a:"#a855f7",b:"#3b0764",icon:'<circle cx="50" cy="50" r="29" fill="#f5d0fe"/><circle cx="50" cy="50" r="9" fill="#7e22ce"/><path d="M73 25v38a11 11 0 1 1-7-10V35l-28 7v31a11 11 0 1 1-7-10V35z" fill="#fff"/>'},
+   video:{a:"#ef4444",b:"#450a0a",icon:'<rect x="18" y="27" width="64" height="46" rx="8" fill="#fee2e2"/><path d="M44 38v24l20-12z" fill="#dc2626"/>'},
+   image:{a:"#0d9488",b:"#042f2e",icon:'<rect x="18" y="22" width="64" height="56" rx="8" fill="#ccfbf1"/><circle cx="65" cy="39" r="7" fill="#0f766e"/><path d="m25 69 18-20 12 12 9-9 16 17z" fill="#0d9488"/>'},
+   file:{a:"#64748b",b:"#1e293b",icon:'<path d="M28 15h34l14 14v50H28z" fill="#e2e8f0"/><path d="M62 15v15h14" fill="#94a3b8"/>'}
+  };
+  const t=themes[kind]||themes.file,caption=kind==="document"?(ext==="PDF"?"PDF":ext):kind==="audio"?"AUDIO":kind==="video"?"VIDEO":kind==="image"?"PHOTO":ext;
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="'+t.a+'"/><stop offset="1" stop-color="'+t.b+'"/></linearGradient></defs><rect width="100" height="100" rx="12" fill="url(#g)"/><circle cx="80" cy="17" r="25" fill="#fff" opacity=".08"/>'+t.icon+'<text x="50" y="92" text-anchor="middle" font-family="Arial,sans-serif" font-size="8" font-weight="700" letter-spacing="1.2" fill="#fff">'+caption+'</text></svg>';
+  return "data:image/svg+xml;charset=UTF-8,"+encodeURIComponent(svg);
+ }
  function card(f,small=false){
   const m=mime(f),kind=isDocument(f)?"document":m.split("/")[0],name=String(f.name||"Untitled"),ext=name.includes(".")?name.split(".").pop().toUpperCase():"FILE";
   const preview=kind==="image"&&f.preview_url?'<img src="'+esc(f.preview_url)+'" alt="" loading="lazy">':"";
-  const art=preview||'<span class="art-icon">'+(kind==="video"?"▶":kind==="audio"?"♫":kind==="image"?"▧":"▤")+'</span><span class="art-label">'+esc(ext.slice(0,6))+'</span>';
+  const art=preview||'<img class="category-art" src="'+artwork(kind,ext)+'" alt="'+esc(kind+" thumbnail")+'">';
   return '<article class="'+(small?"poster-card":"poster-tile")+'" data-play="'+esc(f.id)+'"><div class="poster-art kind-'+esc(kind)+'" '+(kind==="video"||kind==="image"?'data-thumb-id="'+esc(f.id)+'"':"")+'>'+art+'<span class="poster-play">▶</span></div><strong class="poster-title" title="'+esc(name)+'">'+esc(name)+'</strong><span class="poster-sub">'+(kind==="video"?"VIDEO":kind==="audio"?"AUDIO":kind==="image"?"PHOTO":ext)+" · "+size(Number(f.size_bytes))+'</span></article>';
  }
  function empty(msg){return '<div class="empty">'+msg+'</div>';}
@@ -67,10 +79,10 @@
    try{
     const url=await mediaUrl(f);
     if(mime(f).startsWith("image/")){
-     const img=new Image();img.onload=()=>{if(el.isConnected){el.querySelectorAll(".art-icon,.art-label").forEach(n=>n.remove());img.alt="";img.className="generated-thumb";el.prepend(img);el.dataset.thumbLoaded="yes";}};img.src=url;
+     const img=new Image();img.onload=()=>{if(el.isConnected){el.querySelectorAll(".art-icon,.art-label,.category-art").forEach(n=>n.remove());img.alt="";img.className="generated-thumb";el.prepend(img);el.dataset.thumbLoaded="yes";}};img.src=url;
     }else{
      const v=document.createElement("video");v.crossOrigin="anonymous";v.muted=true;v.preload="auto";v.playsInline=true;v.src=url;
-     const capture=()=>{try{const canvas=document.createElement("canvas");canvas.width=v.videoWidth||320;canvas.height=v.videoHeight||180;canvas.getContext("2d").drawImage(v,0,0,canvas.width,canvas.height);const img=new Image();img.className="generated-thumb";img.alt="Video preview";img.src=canvas.toDataURL("image/jpeg",.72);if(el.isConnected){el.querySelectorAll(".art-icon,.art-label").forEach(n=>n.remove());el.prepend(img);el.dataset.thumbLoaded="yes";}}catch(_){el.dataset.thumbLoaded="fallback";}finally{v.removeAttribute("src");v.load();}};
+     const capture=()=>{try{const canvas=document.createElement("canvas");canvas.width=v.videoWidth||320;canvas.height=v.videoHeight||180;canvas.getContext("2d").drawImage(v,0,0,canvas.width,canvas.height);const img=new Image();img.className="generated-thumb";img.alt="Video preview";img.src=canvas.toDataURL("image/jpeg",.72);if(el.isConnected){el.querySelectorAll(".art-icon,.art-label,.category-art").forEach(n=>n.remove());el.prepend(img);el.dataset.thumbLoaded="yes";}}catch(_){el.dataset.thumbLoaded="fallback";}finally{v.removeAttribute("src");v.load();}};
      v.addEventListener("loadeddata",()=>{try{if(v.duration>1)v.currentTime=Math.min(1,v.duration/4);else capture();}catch(_){capture();}},{once:true});
      v.addEventListener("seeked",capture,{once:true});v.addEventListener("error",()=>{el.dataset.thumbLoaded="fallback";},{once:true});
     }

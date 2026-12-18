@@ -55,20 +55,32 @@
   if(test())return;
   await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=src;s.onload=resolve;s.onerror=()=>reject(Error("The document reader could not load. Check your internet connection and try again."));document.head.appendChild(s);});
  }
+ async function renderPdfPages(){
+  if(!pdfDoc)return;
+  const host=$("pdf-pages");if(!host)return;
+  const previous=host.scrollTop,fragment=document.createDocumentFragment();
+  const outputScale=Math.min(2.5,Math.max(1,window.devicePixelRatio||1));
+  for(let n=1;n<=pdfDoc.numPages;n++){
+   const page=await pdfDoc.getPage(n),viewport=page.getViewport({scale:pdfScale});
+   const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+   canvas.width=Math.ceil(viewport.width*outputScale);canvas.height=Math.ceil(viewport.height*outputScale);
+   canvas.dataset.page=n;canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";
+   canvas.style.maxWidth="none";canvas.style.background="#fff";canvas.style.margin="0 auto 12px";canvas.style.display="block";
+   await page.render({canvasContext:ctx,viewport, transform:outputScale===1?null:[outputScale,0,0,outputScale,0,0]}).promise;
+   fragment.appendChild(canvas);
+  }
+  host.replaceChildren(fragment);host.scrollTop=previous;
+  $("doc-page-label").textContent="Page "+pdfPage+" of "+pdfDoc.numPages;
+ }
  async function showPdf(url,name){
   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",()=>!!window.pdfjsLib);
   const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   $("player-stage").innerHTML='<div class="document-tools"><button data-doc-page="-1">← Previous</button><span id="doc-page-label">Page 1</span><button data-doc-page="1">Next →</button><button data-doc-zoom="-">−</button><button data-doc-zoom="+">＋</button></div><div id="pdf-pages" class="pdf-pages"><p class="status">Loading document…</p></div>';
   const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this PDF ("+response.status+").");
-  const bytes=await response.arrayBuffer();pdfDoc=await lib.getDocument({data:bytes}).promise;pdfPage=1;pdfScale=1;
-  const host=$("pdf-pages");host.innerHTML="";
-  for(let n=1;n<=pdfDoc.numPages;n++){
-   const page=await pdfDoc.getPage(n),viewport=page.getViewport({scale:pdfScale});
-   const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
-   canvas.width=viewport.width;canvas.height=viewport.height;canvas.dataset.page=n;canvas.style.width="100%";canvas.style.height="auto";canvas.style.maxWidth="900px";canvas.style.background="#fff";canvas.style.margin="0 auto 12px";canvas.style.display="block";host.appendChild(canvas);
-   await page.render({canvasContext:ctx,viewport}).promise;
-  }
-  $("doc-page-label").textContent="Page 1 of "+pdfDoc.numPages;
+  const bytes=await response.arrayBuffer();pdfDoc=await lib.getDocument({data:bytes}).promise;pdfPage=1;
+  const first=await pdfDoc.getPage(1),base=first.getViewport({scale:1}),host=$("pdf-pages");
+  const fit=Math.max(.5,Math.min(1.5,(host.clientWidth-20)/base.width));
+  pdfScale=fit;await renderPdfPages();
  }
  async function showTextOrOffice(url,f){
   const ext=f.name.split(".").pop().toLowerCase(),stage=$("player-stage");
@@ -128,7 +140,7 @@
   if(e.target.matches("[data-epub-next]")&&window.__hubEpubRendition)window.__hubEpubRendition.next();
   if(e.target.matches("[data-office-open]")&&officeViewUrl){$("player-stage").innerHTML='<iframe class="office-frame" title="Microsoft Office document viewer" referrerpolicy="no-referrer" src="'+esc(officeViewUrl)+'" allowfullscreen></iframe>';officeViewUrl="";}
   if(e.target.matches("[data-doc-page]")&&pdfDoc){pdfPage=Math.max(1,Math.min(pdfDoc.numPages,pdfPage+Number(e.target.dataset.docPage)));const target=$('pdf-pages').querySelector('[data-page="'+pdfPage+'"]');if(target)target.scrollIntoView({behavior:"smooth",block:"start"});$("doc-page-label").textContent="Page "+pdfPage+" of "+pdfDoc.numPages;}
-  if(e.target.matches("[data-doc-zoom]")&&pdfDoc){pdfScale=Math.max(.7,Math.min(2,pdfScale+(e.target.dataset.docZoom==="+"?.2:-.2)));const page=$("pdf-pages");page.style.zoom=String(pdfScale);}
+  if(e.target.matches("[data-doc-zoom]")&&pdfDoc){pdfScale=Math.max(.5,Math.min(3,pdfScale+(e.target.dataset.docZoom==="+"?.2:-.2)));const button=e.target;button.disabled=true;renderPdfPages().catch(err=>{$("pdf-pages").innerHTML='<p class="status">'+esc(err.message||"Could not render this zoom level.")+'</p>';}).finally(()=>{button.disabled=false;});}
   if(e.target.matches("[data-doc-text-zoom]")){const doc=$("text-document")||$("sheet-document");if(doc){let z=Number(doc.dataset.zoom||100)+(e.target.dataset.docTextZoom==="+"?10:-10);z=Math.max(70,Math.min(180,z));doc.dataset.zoom=z;doc.style.fontSize=z+"%";}}
  });
  $("player-stage").addEventListener("change",e=>{if(e.target.matches("[data-rate]")){const m=$("player-stage").querySelector("video,audio");if(m)m.playbackRate=Number(e.target.value);}});

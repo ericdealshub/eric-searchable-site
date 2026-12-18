@@ -7,7 +7,7 @@ async function sign(value,secret){const k=await crypto.subtle.importKey("raw",en
 async function validToken(token,secret){try{const pair=token.split(".");if(pair.length!==2||!secret||await sign(pair[0],secret)!==pair[1])return null;let raw=pair[0].split("-").join("+").split("_").join("/");while(raw.length%4)raw+="=";const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw),c=>c.charCodeAt(0))));return data.exp>=Math.floor(Date.now()/1000)?data:null;}catch{return null;}}
 
 function fromB64url(s){let v=s.split("-").join("+").split("_").join("/");while(v.length%4)v+="=";return Uint8Array.from(atob(v),c=>c.charCodeAt(0));}
-async function sealCredentials(value,hexKey){if(!/^[0-9a-f]{64}$/i.test(hexKey||""))throw Error("TOKEN_ENCRYPTION_KEY must be 64 hexadecimal characters (32 bytes).");const raw=Uint8Array.from(hexKey.match(/.{2}/g),x=>parseInt(x,16)),key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]),iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc(JSON.stringify(value)));return "v1."+b64(iv)+"."+b64(cipher);}
+async function sealCredentials(value,secret){if(!secret)throw Error("DOWNLOAD_SECRET is not configured.");const raw=await crypto.subtle.digest("SHA-256",enc("Eric Media Corner token encryption v1:"+secret)),key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]),iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc(JSON.stringify(value)));return "v1."+b64(iv)+"."+b64(cipher);}
 async function verifyOAuthState(state,secret){try{const p=state.split(".");if(p.length!==2||!secret||await sign(p[0],secret)!==p[1])return null;const d=JSON.parse(new TextDecoder().decode(fromB64url(p[0])));return d.exp>Date.now()/1000?d:null;}catch{return null;}}
 function htmlRedirect(ok,message){const target="https://ericdealshub.github.io/eric-searchable-site/media.html?google_connection="+(ok?"success":"error");return Response.redirect(target,302);}
 const safeKey=(key,uid)=>typeof key==="string"&&key.startsWith(uid+"/")&&!key.includes("..");
@@ -48,7 +48,7 @@ export default {async fetch(request,env){
 
  // Google OAuth callback: exchange code server-side and store encrypted tokens only.
  if(url.pathname==="/oauth/google/callback"&&request.method==="GET"){
-  const state=await verifyOAuthState(url.searchParams.get("state")||"",env.OAUTH_STATE_SECRET);
+  const state=await verifyOAuthState(url.searchParams.get("state")||"",env.OAUTH_STATE_SECRET||env.DOWNLOAD_SECRET);
   if(!state||state.provider!=="google_drive")return htmlRedirect(false,"Invalid OAuth state");
   if(url.searchParams.has("error")||!url.searchParams.get("code"))return htmlRedirect(false,"Google authorization cancelled");
   try{
@@ -56,7 +56,7 @@ export default {async fetch(request,env){
    const tokens=await tokenRes.json();if(!tokenRes.ok||!tokens.access_token)throw Error("Google token exchange failed.");
    const profileRes=await fetch("https://www.googleapis.com/oauth2/v2/userinfo",{headers:{Authorization:"Bearer "+tokens.access_token}}),profile=await profileRes.json();
    if(!profileRes.ok||!profile.id)throw Error("Could not identify the Google account.");
-   const encrypted=await sealCredentials({access_token:tokens.access_token,refresh_token:tokens.refresh_token||null,expires_at:Date.now()+Number(tokens.expires_in||3600)*1000,token_type:tokens.token_type||"Bearer"},env.TOKEN_ENCRYPTION_KEY);
+   const encrypted=await sealCredentials({access_token:tokens.access_token,refresh_token:tokens.refresh_token||null,expires_at:Date.now()+Number(tokens.expires_in||3600)*1000,token_type:tokens.token_type||"Bearer"},env.DOWNLOAD_SECRET);
    const base=env.SUPABASE_URL.replace(/\\/$/,""),save=await fetch(base+"/rest/v1/hub_storage_connections?on_conflict=user_id,provider,external_account_id",{method:"POST",headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:state.uid,provider:"google_drive",external_account_id:String(profile.id),account_email:profile.email||null,display_name:profile.name||profile.email||"Google Drive",encrypted_credentials:encrypted,credential_key_version:"v1",scopes:String(tokens.scope||"").split(" "),status:"connected",last_error:null,updated_at:new Date().toISOString()})});
    if(!save.ok)throw Error("Could not save the Google connection. Check the Worker service-role configuration.");
    return htmlRedirect(true,"Connected");
@@ -86,8 +86,8 @@ export default {async fetch(request,env){
   const user=await requireAdmin(request,env),uid=user.id;
 
   if(request.method==="POST"&&url.pathname==="/api/providers/google/connect"){
-   if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET||!env.OAUTH_STATE_SECRET)throw Error("Google OAuth secrets are not configured in Cloudflare yet.");
-   const payload=b64(enc(JSON.stringify({provider:"google_drive",uid,exp:Math.floor(Date.now()/1000)+600,nonce:crypto.randomUUID()}))),state=payload+"."+await sign(payload,env.OAUTH_STATE_SECRET);
+   if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET||!(env.OAUTH_STATE_SECRET||env.DOWNLOAD_SECRET))throw Error("Google OAuth secrets are not configured in Cloudflare yet.");
+   const payload=b64(enc(JSON.stringify({provider:"google_drive",uid,exp:Math.floor(Date.now()/1000)+600,nonce:crypto.randomUUID()}))),state=payload+"."+await sign(payload,env.OAUTH_STATE_SECRET||env.DOWNLOAD_SECRET);
    const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:url.origin+"/oauth/google/callback",response_type:"code",scope:"openid email https://www.googleapis.com/auth/drive.readonly",access_type:"offline",prompt:"consent",include_granted_scopes:"true",state});
    return json({authorization_url:"https://accounts.google.com/o/oauth2/v2/auth?"+params.toString()},200,allowed);
   }

@@ -177,3 +177,10 @@ html,body{width:100%;overflow-x:clip}
 .pdf-reading-mode .pdf-pages canvas[data-page]:not(.is-active){display:none!important}
 .pdf-reading-mode .pdf-gesture-hint{flex-basis:100%;text-align:center;line-height:1.35}
 @media(max-width:600px){.pdf-reading-mode{height:calc(100dvh - 130px);min-height:280px}.pdf-reading-mode .pdf-toolbar{gap:5px;padding:6px 4px}.pdf-reading-mode .pdf-pages{padding:4px}}
+
+/* Reliable immersive reader fallback for browsers without Fullscreen API support */
+.player-stage.pdf-fullscreen-fallback{position:fixed!important;inset:0!important;z-index:100000!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:env(safe-area-inset-top) 8px env(safe-area-inset-bottom)!important;border:0!important;border-radius:0!important;display:flex!important;flex-direction:column!important;gap:6px!important;overflow:hidden!important;background:#080b12!important;contain:none!important}
+.player-stage.pdf-fullscreen-fallback .pdf-toolbar{position:relative!important;top:auto!important;flex:0 0 auto!important;z-index:10!important;max-height:32vh;overflow-y:auto}
+.player-stage.pdf-fullscreen-fallback .pdf-pages{flex:1 1 auto!important;min-height:0!important;height:auto!important;width:100%!important;overflow:auto!important;overscroll-behavior:contain;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+.player-stage.pdf-fullscreen-fallback .pdf-pages canvas:not(.is-active){display:none!important}
+.player-stage.pdf-fullscreen-fallback .pdf-pages canvas.is-active{display:block!important;margin:0 auto!important;max-width:none!important;max-height:none!important}

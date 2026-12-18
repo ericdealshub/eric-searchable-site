@@ -254,7 +254,9 @@
         ? `<img class="dialog-image" src="${escapeHTML(item.cover_url)}" alt="">`
         : ""}
       ${attachment}
+      ${(item.gallery_urls || []).length ? `<div class="showcase-gallery">${item.gallery_urls.map(url => `<img src="${escapeHTML(url)}" alt="${escapeHTML(item.title)} screenshot" loading="lazy">`).join("")}</div>` : ""}
       <div class="dialog-text">${body}</div>
+      <div class="showcase-actions dialog-actions">${[item.demo_url ? `<a class="showcase-action primary" href="${escapeHTML(item.demo_url)}" target="_blank" rel="noopener">Open live project ↗</a>` : "", item.source_url ? `<a class="showcase-action" href="${escapeHTML(item.source_url)}" target="_blank" rel="noopener">View source code ↗</a>` : "", item.download_url ? `<a class="showcase-action" href="${escapeHTML(item.download_url)}" target="_blank" rel="noopener">Download template / file ↗</a>` : ""].filter(Boolean).join("")}</div>
       ${item.external_url
         ? `<p><a class="text-link" href="${escapeHTML(item.external_url)}" target="_blank" rel="noopener">Visit related link ↗</a></p>`
         : ""}`;

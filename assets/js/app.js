@@ -406,6 +406,7 @@
     render();
   }
 
+  setupMediaViewer();
   render();
   load();
 })();

@@ -77,42 +77,10 @@
       </a>
     </article>`;
 
-  const mediaCard = item => {
-    let preview = "";
-
-    if (item.file_type?.startsWith("image/")) {
-      preview = `<img src="${escapeHTML(item.file_url)}"
-        alt="${escapeHTML(item.title)}" loading="lazy">`;
-    } else if (item.file_type?.startsWith("video/")) {
-      preview = `<video src="${escapeHTML(item.file_url)}"
-        controls preload="metadata"></video>`;
-    } else if (item.file_type?.startsWith("audio/")) {
-      preview = `<div class="audio-preview">♫
-        <audio src="${escapeHTML(item.file_url)}"
-        controls preload="metadata"></audio></div>`;
-    } else {
-      preview = `<div class="card-placeholder">${fileIcon(item.file_type)}</div>`;
-    }
-
-    return `
-      <article class="media-card">
-        ${preview}
-        <div class="media-caption">
-          <b>${escapeHTML(item.title)}</b>
-          <p>${escapeHTML(item.summary || "")}</p>
-          ${item.file_url
-            ? `<a href="${escapeHTML(item.file_url)}"
-                target="_blank" rel="noopener">Open media ↗</a>`
-            : ""}
-        </div>
-      </article>`;
-  };
-
   function render() {
     const projects = entries.filter(x => x.kind === "project");
     const articles = entries.filter(x => x.kind === "article");
     const resources = entries.filter(x => x.kind === "resource");
-    const media = entries.filter(x => x.kind === "media").sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
 
     $("projectGrid").innerHTML = projects.length
       ? projects.slice(0, 3).map(card).join("")
@@ -125,10 +93,6 @@
     $("resourceList").innerHTML = resources.length
       ? resources.slice(0, 5).map(resourceRow).join("")
       : '<div class="empty-state">No resources published yet.</div>';
-
-    $("mediaGrid").innerHTML = media.length
-      ? media.slice(0, 6).map(mediaCard).join("")
-      : '<div class="empty-state">No media published yet.</div>';
 
     const q = ($("searchInput")?.value || "").toLowerCase();
 
@@ -394,30 +358,6 @@
       toast("Content library could not load.");
     }
 
-    // Publicly published Media Corner files appear in the existing homepage media gallery.
-    try {
-      const { data, error } = await client
-        .from("hub_private_files")
-        .select("id,name,mime_type,public_title,public_description,created_at")
-        .eq("is_published", true)
-        .order("created_at", { ascending: false })
-        .limit(24);
-      if (error) throw error;
-      const api = String(config.MEDIA_API_URL || "").replace(/\/$/, "");
-      const published = (data || []).map(file => ({
-        id: file.id,
-        kind: "media",
-        title: file.public_title || file.name,
-        summary: file.public_description || "",
-        file_type: file.mime_type || "application/octet-stream",
-        file_url: api + "/public/" + encodeURIComponent(file.id),
-        file_name: file.name,
-        created_at: file.created_at
-      }));
-      entries = entries.concat(published);
-    } catch (err) {
-      console.error("PUBLISHED MEDIA LOADING ERROR:", err);
-    }
     render();
   }
 

@@ -935,3 +935,7 @@ button,a,input,select,textarea{touch-action:manipulation}
 #dashboard.form-focus #profileEditorPanel,
 #dashboard.form-focus #contentEditorPanel{width:100%;max-width:900px;margin:0 auto;}
 #dashboard.form-focus .admin-card{box-shadow:none;}
+
+
+/* ABOUT BIOGRAPHY — preserve paragraphs and manual line breaks */
+#profileBio{white-space:pre-line;line-height:1.85;overflow-wrap:anywhere;}

@@ -52,7 +52,7 @@ export default {async fetch(request,env){
   if(!state||state.provider!=="google_drive")return htmlRedirect(false,"Invalid OAuth state");
   if(url.searchParams.has("error")||!url.searchParams.get("code"))return htmlRedirect(false,"Google authorization cancelled");
   try{
-   const tokenRes=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code:url.searchParams.get("code"),client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:allowed+"/oauth/google/callback",grant_type:"authorization_code"})});
+   const tokenRes=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code:url.searchParams.get("code"),client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:url.origin+"/oauth/google/callback",grant_type:"authorization_code"})});
    const tokens=await tokenRes.json();if(!tokenRes.ok||!tokens.access_token)throw Error("Google token exchange failed.");
    const profileRes=await fetch("https://www.googleapis.com/oauth2/v2/userinfo",{headers:{Authorization:"Bearer "+tokens.access_token}}),profile=await profileRes.json();
    if(!profileRes.ok||!profile.id)throw Error("Could not identify the Google account.");
@@ -88,7 +88,7 @@ export default {async fetch(request,env){
   if(request.method==="POST"&&url.pathname==="/api/providers/google/connect"){
    if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET||!env.OAUTH_STATE_SECRET)throw Error("Google OAuth secrets are not configured in Cloudflare yet.");
    const payload=b64(enc(JSON.stringify({provider:"google_drive",uid,exp:Math.floor(Date.now()/1000)+600,nonce:crypto.randomUUID()}))),state=payload+"."+await sign(payload,env.OAUTH_STATE_SECRET);
-   const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:allowed+"/oauth/google/callback",response_type:"code",scope:"openid email https://www.googleapis.com/auth/drive.readonly",access_type:"offline",prompt:"consent",include_granted_scopes:"true",state});
+   const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:url.origin+"/oauth/google/callback",response_type:"code",scope:"openid email https://www.googleapis.com/auth/drive.readonly",access_type:"offline",prompt:"consent",include_granted_scopes:"true",state});
    return json({authorization_url:"https://accounts.google.com/o/oauth2/v2/auth?"+params.toString()},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/init"){

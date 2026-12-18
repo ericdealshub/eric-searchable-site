@@ -1,6 +1,6 @@
 (() => {
  const $=id=>document.getElementById(id),cfg=window.HUB_CONFIG||{},BUCKET="media-corner-private";
- let db,user,files=[],active=null,urls=new Map(),urlExpiry=new Map();
+ let db,user,files=[],active=null,currentFolder="",urls=new Map(),urlExpiry=new Map();
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const size=n=>{if(!n)return"0 B";const u=["B","KB","MB","GB"];let i=0;while(n>=1024&&i<3){n/=1024;i++;}return n.toFixed(i?1:0)+" "+u[i];};
  function storage(){return{getItem:async k=>localStorage.getItem(k)||sessionStorage.getItem(k),setItem:async(k,v)=>{localStorage.setItem(k,v);sessionStorage.setItem(k,v);},removeItem:async k=>{localStorage.removeItem(k);sessionStorage.removeItem(k);}}}
@@ -26,7 +26,18 @@
   if(featured){$("hero-title").innerHTML=esc(featured.name.replace(/\.[^.]+$/,""));$("hero-description").textContent="From your private collection · "+(mime(featured).startsWith("video/")?"Movie or video":mime(featured).startsWith("audio/")?"Music and audio":"Photo");$("hero-play").disabled=false;$("hero-play").dataset.play=featured.id;$("hero-visual").innerHTML='<div class="hero-orb">▶</div>';}
   else{$("hero-title").innerHTML="Your library<br><em>is ready.</em>";$("hero-description").textContent="Upload movies and music in Media Corner. They will appear here automatically.";$("hero-play").disabled=true;$("hero-visual").innerHTML='<div class="hero-orb">▶</div>';}
  }
- function renderAll(){const q=$("lib-search").value.trim().toLowerCase(),filter=$("lib-filter").value;const list=files.filter(f=>(filter==="all"||(filter==="document"?isDocument(f):mime(f).startsWith(filter+"/")))&&f.name.toLowerCase().includes(q));$("all-grid").innerHTML=list.map(f=>card(f)).join("")||empty("No matching media found.");}
+ function renderAll(){
+  const q=$("lib-search").value.trim().toLowerCase(),filter=$("lib-filter").value;
+  const inFolder=f=>!currentFolder||(f.folder_path||"")===currentFolder||(f.folder_path||"").startsWith(currentFolder+"/");
+  const eligible=files.filter(f=>inFolder(f)&&(filter==="all"||(filter==="document"?isDocument(f):mime(f).startsWith(filter+"/")))&&f.name.toLowerCase().includes(q));
+  const folders=new Set();
+  eligible.forEach(f=>{const parts=(f.folder_path||"").split("/").filter(Boolean),depth=currentFolder?currentFolder.split("/").length:0;if(parts.length>depth)folders.add(parts.slice(0,depth+1).join("/"));});
+  const dirs=[...folders].filter(p=>p!==currentFolder).sort();
+  $("library-breadcrumbs").innerHTML='<button type="button" data-library-home>⌂ Home</button>'+(currentFolder?currentFolder.split("/").map((part,i,arr)=>' <span>›</span> <button type="button" data-library-crumb="'+esc(arr.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join(""):"");
+  const folderMarkup=dirs.map(p=>'<button type="button" class="library-folder" data-library-folder="'+esc(p)+'"><span>📁</span><span><strong>'+esc(p.split("/").pop())+'</strong><small>Open folder</small></span><span>›</span></button>').join("");
+  const direct=eligible.filter(f=>!currentFolder?(f.folder_path||"")==="":(f.folder_path||"")===currentFolder);
+  $("all-grid").innerHTML=folderMarkup+direct.map(f=>card(f)).join("")||empty("No matching media found.");
+}
  async function play(f){
   try{
    active=f;$("player-title").textContent=f.name;$("player-detail").textContent=mime(f)+" · "+size(Number(f.size_bytes));
@@ -45,7 +56,12 @@
  $("lib-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$("lib-login-message").textContent="Signing in…";try{const r=await client().auth.signInWithPassword({email:$("lib-email").value.trim(),password:$("lib-password").value});if(r.error)throw r.error;await enter(r.data.user);}catch(err){$("lib-login-message").textContent=err.message||"Sign in failed.";}finally{b.disabled=false;}});
  $("lib-signout").addEventListener("click",async()=>{await db.auth.signOut();user=null;files=[];$("lib-app").hidden=true;$("lib-login").hidden=false;$("lib-signout").hidden=true;$("lib-account-label").textContent="Private library";});
  $("lib-search").addEventListener("input",renderAll);$("lib-filter").addEventListener("change",renderAll);
- document.addEventListener("click",e=>{const p=e.target.closest("[data-play]");if(p&&p.id!=="hero-play"){const f=files.find(x=>String(x.id)===p.dataset.play);if(f)play(f);} });
+ document.addEventListener("click",e=>{
+  const home=e.target.closest("[data-library-home]");if(home){currentFolder="";renderAll();return;}
+  const crumb=e.target.closest("[data-library-crumb]");if(crumb){currentFolder=crumb.dataset.libraryCrumb||"";renderAll();return;}
+  const dir=e.target.closest("[data-library-folder]");if(dir){currentFolder=dir.dataset.libraryFolder||"";renderAll();return;}
+  const p=e.target.closest("[data-play]");if(p&&p.id!=="hero-play"){const f=files.find(x=>String(x.id)===p.dataset.play);if(f)play(f);}
+ });
  $("hero-play").addEventListener("click",()=>{const f=files.find(x=>String(x.id)===$("hero-play").dataset.play);if(f)play(f);});
  $("player-stage").addEventListener("click",e=>{
   const media=$("player-stage").querySelector("video,audio");

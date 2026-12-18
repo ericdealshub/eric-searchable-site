@@ -74,7 +74,7 @@
       <a class="download-link"
          href="${escapeHTML(item.download_url || item.file_url || item.external_url || "#")}"
          target="_blank" rel="noopener">
-        ${item.file_url ? "Open / download ↓" : "View ↗"}
+        ${item.download_url || item.file_url ? "Download / open ↓" : "View ↗"}
       </a>
     </article>`;
 
@@ -355,7 +355,7 @@
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      entries = data || [];
+      entries = (data || []).filter(item => item.kind !== "media");
     } catch (err) {
       console.error("CONTENT LIBRARY ERROR:", err);
       toast("Content library could not load.");

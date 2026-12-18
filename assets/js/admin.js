@@ -113,6 +113,51 @@
     document.querySelectorAll("[data-profile-phase]").forEach((el, i) => { el.hidden = i !== profilePhase; });
   }
 
+  function setBioParagraphs(value) {
+    const host = $("bioParagraphEditor");
+    if (!host) return;
+    const parts = String(value || "").split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);
+    host.innerHTML = "";
+    (parts.length ? parts : [""]).forEach(addBioParagraph);
+  }
+
+  function addBioParagraph(value = "") {
+    const host = $("bioParagraphEditor");
+    if (!host) return;
+    const wrap = document.createElement("div");
+    wrap.className = "bio-paragraph-item";
+    const label = document.createElement("label");
+    label.textContent = "Paragraph " + (host.children.length + 1);
+    const area = document.createElement("textarea");
+    area.rows = 4;
+    area.maxLength = 2000;
+    area.className = "bio-paragraph-input";
+    area.placeholder = "Write one clear part of your introduction...";
+    area.value = value;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "bio-remove-paragraph";
+    remove.textContent = "Remove paragraph";
+    remove.addEventListener("click", () => {
+      if (host.children.length === 1) { area.value = ""; area.focus(); }
+      else { wrap.remove(); renumberBioParagraphs(); }
+    });
+    wrap.append(label, area, remove);
+    host.appendChild(wrap);
+  }
+
+  function renumberBioParagraphs() {
+    document.querySelectorAll("#bioParagraphEditor .bio-paragraph-item").forEach((item, i) => {
+      const label = item.querySelector("label");
+      if (label) label.textContent = "Paragraph " + (i + 1);
+    });
+  }
+
+  function getBioParagraphs() {
+    return Array.from(document.querySelectorAll("#bioParagraphEditor .bio-paragraph-input"))
+      .map(area => area.value.trim()).filter(Boolean).join("\n\n");
+  }
+
   function openContentEditor() {
     $("dashboard").classList.add("form-focus");
     $("dashboard").dataset.formMode = "content";
@@ -150,7 +195,7 @@
 
     savedProfilePhotoUrl = data.profile_photo_url || null;
     $("profileDisplayName").value = data.display_name || "";
-    $("profileBiography").value = data.bio || "";
+    setBioParagraphs(data.bio || "");
     $("profileQualifications").value =
       (data.qualifications || []).join("\n");
 
@@ -206,7 +251,7 @@
       const record = {
         id: 1,
         display_name: $("profileDisplayName").value.trim(),
-        bio: $("profileBiography").value.trim(),
+        bio: getBioParagraphs(),
         profile_photo_url: profilePhotoUrl,
         qualifications,
         qualification_docs: docs,
@@ -721,6 +766,7 @@
     setContentPhase(contentPhase + 1);
   }));
   $("contentForm").querySelectorAll("[data-content-back]").forEach(btn => btn.addEventListener("click", () => setContentPhase(contentPhase - 1)));
+  $("addBioParagraph").addEventListener("click", () => addBioParagraph());
   $("profileForm").querySelector("[data-profile-next]").addEventListener("click", () => setProfilePhase(1));
   $("profileForm").querySelector("[data-profile-back]").addEventListener("click", () => setProfilePhase(0));
   $("contentForm").addEventListener("submit", save);

@@ -446,6 +446,14 @@
   $("mc-bulk-delete").addEventListener("click",()=>bulkDelete().catch(e=>say("Bulk delete failed: "+e.message,true)));
   $("mc-bulk-move").addEventListener("click",()=>bulkMove().catch(e=>say("Bulk move failed: "+e.message,true)));
   $("mc-file-dialog").addEventListener("click",async e=>{const b=e.target.closest("[data-file-action]");if(!b){if(e.target=== $("mc-file-dialog")||e.target.closest("[data-dialog-close]"))$("mc-file-dialog").close();return;}const action=b.dataset.fileAction,item=contextItem;$("mc-file-dialog").close();if(!item)return;try{if(item.kind==="folder"){if(action==="open-folder")await folderChange(item.path,"open");else if(action==="rename")await folderChange(item.path,"rename");else if(action==="move")await folderChange(item.path,"move");}else if(action==="select"){setSelectionMode(true,item.file.id);}else if(action==="play")await openFile(item.file,false);else if(action==="download")await openFile(item.file,true);else if(action==="new-folder"){const name=prompt("Create a folder and move this file into it. Enter the folder name:","New folder");if(name&&name.trim()){const destination=[item.file.folder_path,name.trim()].filter(Boolean).join("/");say("Creating folder and moving file…");await moveOneFile(item.file,destination);await refresh();say("Created "+name.trim()+" and moved "+item.file.name+".");}}else if(["rename","move","delete"].includes(action)){say(action.charAt(0).toUpperCase()+action.slice(1)+" "+item.file.name+"…");await changeFile(item.file.id,action);say("Finished "+action+" for "+item.file.name+".");}}catch(err){say(err.message,true);}});
+  $("mc-breadcrumbs").addEventListener("click",e=>{
+    const crumb=e.target.closest("[data-crumb]");
+    if(!crumb)return;
+    folder=crumb.dataset.crumb||"";
+    selectionMode=false;selectedIds.clear();
+    render();
+    say(folder?"Opened folder: "+folder:"Returned to the main file manager.");
+  });
   const listHost=$("mc-files-list");
   listHost.addEventListener("change",e=>{if(e.target.matches("[data-select-file]")){e.target.checked?selectedIds.add(e.target.dataset.selectFile):selectedIds.delete(e.target.dataset.selectFile);$("mc-selected-count").textContent=selectedIds.size+" selected";$("mc-select-all").checked=files.filter(f=>!folder||f.folder_path===folder).every(f=>selectedIds.has(String(f.id)));}});
   listHost.addEventListener("pointerdown",e=>{const row=e.target.closest(".mc-file-entry,.mc-file-folder");if(!row||e.target.closest("input"))return;clearTimeout(longPressTimer);longPressTimer=setTimeout(()=>{suppressNextClick=true;setTimeout(()=>{suppressNextClick=false;},900);const id=row.dataset.fileId;if(id){const file=files.find(f=>String(f.id)===id);if(file)showFileMenu({kind:"file",file});}else if(row.dataset.folderPath)showFileMenu({kind:"folder",path:row.dataset.folderPath});},550);});

@@ -427,22 +427,6 @@
   if(e.target.matches("[data-video-fit]")){const v=$("player-stage").querySelector("video");if(v)v.style.objectFit=e.target.value;}
   if(e.target.matches("[data-video-ratio]")){const box=$("player-stage").querySelector(".video-viewport");if(box){box.style.aspectRatio=e.target.value==="auto"?"":e.target.value;box.style.height=e.target.value==="auto"?"100%":"auto";box.style.flex=e.target.value==="auto"?"1 1 auto":"0 1 auto";}}
  });
- $("player-stage").addEventListener("touchstart",e=>{
-  const video=$("player-stage").querySelector("video"),box=$("player-stage").querySelector(".video-viewport");
-  if(!video||!box||!e.touches||e.touches.length!==1||!box.contains(e.target))return;
-  const t=e.touches[0],r=box.getBoundingClientRect();
-  gestureStart={x:t.clientX,y:t.clientY,side:t.clientX<r.left+r.width/2?"left":"right",time:Date.now()};
- },{passive:true});
- $("player-stage").addEventListener("touchend",e=>{
-  if(!gestureStart||!e.changedTouches.length)return;
-  const start=gestureStart;gestureStart=null;const t=e.changedTouches[0],dy=t.clientY-start.y,dx=t.clientX-start.x;
-  if(Math.abs(dy)<28||Math.abs(dy)<Math.abs(dx)*1.25||Date.now()-start.time>1100)return;
-  const slider=start.side==="left"?$("[data-brightness]"):$("[data-volume]");
-  if(!slider)return;
-  const next=Math.max(Number(slider.min),Math.min(Number(slider.max),Number(slider.value)+(dy<0?10:-10)));
-  if(start.side==="left")setVideoBrightness(next);else setVideoVolume(next);
-  const hud=$(".gesture-hud");if(hud){hud.textContent=(start.side==="left"?"☼ ":"🔊 ")+Math.round(next)+"%";hud.classList.add("visible");clearTimeout(hud._hideTimer);hud._hideTimer=setTimeout(()=>hud.classList.remove("visible"),850);}
- },{passive:true});
  $("player-stage").addEventListener("change",e=>{if(e.target.matches("[data-rate]")){const m=$("player-stage").querySelector("video,audio");if(m)m.playbackRate=Number(e.target.value);}});
  $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});closePlayerAudio();$("player-stage").innerHTML="";if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});pdfDoc=null;pdfRendering=false;pdfPage=1;pdfScale=1;pdfFitScale=1;pdfFocusMode=false;pdfPinchStart=null;pdfPinchCurrent=null;pdfTouchStart=null;if(pdfGestureFrame)cancelAnimationFrame(pdfGestureFrame);pdfGestureFrame=0;$("player-stage").classList.remove("pdf-focus-mode","pdf-reading-mode","pdf-fullscreen-fallback");officeViewUrl="";if(epubBook){try{epubBook.destroy();}catch(_){ }epubBook=null;}window.__hubEpubRendition=null;$("player-modal").hidden=true;});
  $("player-modal").addEventListener("click",e=>{if(e.target===$("player-modal"))$("player-close").click();});

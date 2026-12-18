@@ -62,9 +62,9 @@ async function syncGoogleAccount(env,uid,connection){
  await fetch(base+"/rest/v1/hub_storage_connections?id=eq."+encodeURIComponent(connection.id),{method:"PATCH",headers:{...sbHeaders(env),Prefer:"return=minimal"},body:JSON.stringify({last_synced_at:new Date().toISOString(),status:"connected",last_error:null,updated_at:new Date().toISOString()})});
  return {account:connection.account_email||connection.display_name||"Google Drive",files:rows.length};
 }
-async function googleFileRow(env,uid,fileId){
- const base=env.SUPABASE_URL.replace(/\/$/,""),r=await fetch(base+"/rest/v1/hub_private_files?select=*&user_id=eq."+encodeURIComponent(uid)+"&storage_provider=eq.google_drive&external_file_id=eq."+encodeURIComponent(fileId),{headers:sbHeaders(env)});
- if(!r.ok)throw Error("Could not verify the Google Drive file.");const rows=await r.json();if(!rows[0])throw Error("Google Drive file not found in your library.");return rows[0];
+async function googleFileRow(env,uid,rowId){
+ const base=env.SUPABASE_URL.replace(/\/$/,""),r=await fetch(base+"/rest/v1/hub_private_files?select=*&user_id=eq."+encodeURIComponent(uid)+"&storage_provider=eq.google_drive&id=eq."+encodeURIComponent(rowId),{headers:sbHeaders(env)});
+ if(!r.ok)throw Error("Could not verify this Google Drive library entry.");const rows=await r.json();if(!rows[0])throw Error("This Google Drive entry is no longer in your library. Sync Google Drive again.");return rows[0];
 }
 
 function htmlRedirect(ok,message){const target="https://ericdealshub.github.io/eric-searchable-site/media.html?google_connection="+(ok?"success":"error");return Response.redirect(target,302);}
@@ -124,11 +124,11 @@ export default {async fetch(request,env){
  if(url.pathname==="/google/stream"&&request.method==="GET"){
   const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET);if(!t||!t.uid||!t.fileId)return new Response("Link expired or invalid.",{status:403});
   try{
-   const file=await googleFileRow(env,t.uid,t.fileId),connection=await getGoogleConnection(env,t.uid,file.provider_connection_id);if(!connection)throw Error("Google account is disconnected.");
+   const file=await googleFileRow(env,t.uid,t.rowId),connection=await getGoogleConnection(env,t.uid,file.provider_connection_id);if(!connection)throw Error("Google account is disconnected.");
    const access=await googleAccess(env,connection),native=!!file.provider_metadata?.native;
-   const target=native?"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(t.fileId)+"/export?mimeType=application/pdf":"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(t.fileId)+"?alt=media";
+   const target=native?"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"/export?mimeType=application/pdf":"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"?alt=media&supportsAllDrives=true";
    const headers={Authorization:"Bearer "+access};if(!native&&request.headers.has("Range"))headers.Range=request.headers.get("Range");
-   const upstream=await fetch(target,{headers});if(!upstream.ok)return new Response("Google Drive could not provide this file ("+upstream.status+").",{status:upstream.status});
+   const upstream=await fetch(target,{headers});if(!upstream.ok){const problem=await upstream.json().catch(()=>({}));return new Response(problem.error?.message||("Google Drive could not provide this file ("+upstream.status+")."),{status:upstream.status});}
    const h=new Headers({"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length,Content-Range,Accept-Ranges","Cache-Control":"private, no-store","Content-Type":native?"application/pdf":(upstream.headers.get("Content-Type")||file.mime_type||"application/octet-stream"),"Content-Disposition":url.searchParams.get("download")==="1"?"attachment":"inline"});
    for(const key of ["Content-Length","Content-Range","Accept-Ranges"])if(upstream.headers.has(key))h.set(key,upstream.headers.get(key));
    return new Response(upstream.body,{status:upstream.status,headers:h});
@@ -164,8 +164,8 @@ export default {async fetch(request,env){
    return json({ok:errors.length===0,results,errors,total:results.reduce((n,x)=>n+x.files,0)},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/providers/google/url"){
-   const b=await request.json(),file=await googleFileRow(env,uid,String(b.fileId||""));const native=!!file.provider_metadata?.native;
-   const payload=b64(enc(JSON.stringify({uid,fileId:file.external_file_id,exp:Math.floor(Date.now()/1000)+3600,exportPdf:native}))),token=payload+"."+await sign(payload,env.DOWNLOAD_SECRET);
+   const b=await request.json(),file=await googleFileRow(env,uid,String(b.recordId||""));const native=!!file.provider_metadata?.native;
+   const payload=b64(enc(JSON.stringify({uid,rowId:file.id,exp:Math.floor(Date.now()/1000)+3600,exportPdf:native}))),token=payload+"."+await sign(payload,env.DOWNLOAD_SECRET);
    return json({url:url.origin+"/google/stream?token="+encodeURIComponent(token),expiresIn:3600},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/providers/google/connect"){

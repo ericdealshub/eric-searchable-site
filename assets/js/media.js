@@ -337,6 +337,16 @@
     for(const f of rows){const suffix=f.folder_path.slice(path.length).replace(/^\//,"");const newPath=action==="rename"?[parent,next.trim(),suffix].filter(Boolean).join("/"): [next.trim(),suffix].filter(Boolean).join("/");let objectKey=f.object_key;if((f.storage_provider||"r2")==="supabase"){const nextKey=user.id+"/"+[newPath,f.name].filter(Boolean).join("/");const moved=await db.storage.from(SUPABASE_BUCKET).move(objectKey,nextKey);if(moved.error)throw moved.error;objectKey=nextKey;}const r=await db.from("hub_private_files").update({folder_path:newPath,object_key:objectKey,updated_at:new Date().toISOString()}).eq("id",f.id);if(r.error)throw r.error;}
     await refresh();
   }
+
+  const googleConnect=$("mc-connect-google");
+  if(googleConnect)googleConnect.addEventListener("click",async()=>{
+    googleConnect.disabled=true;googleConnect.textContent="Preparing secure Google sign-in…";
+    try{const result=await api("/api/providers/google/connect",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});if(!result.authorization_url)throw Error("Google sign-in link was not returned.");location.href=result.authorization_url;}
+    catch(error){const status=$("mc-provider-status");if(status)status.textContent=error.message||"Could not start Google connection.";say(error.message||"Could not start Google connection.",true);googleConnect.disabled=false;googleConnect.textContent="＋ Connect Google Drive";}
+  });
+  const googleResult=new URLSearchParams(location.search).get("google_connection");
+  if(googleResult==="success"){const status=$("mc-provider-status");if(status)status.textContent="Google Drive account connected. Connect another account to add your other Google Drives.";history.replaceState({},document.title,location.pathname);}
+  else if(googleResult==="error"){const status=$("mc-provider-status");if(status)status.textContent="Google Drive connection was not completed. Check Worker secrets and try again.";history.replaceState({},document.title,location.pathname);}
   async function init(){
     const notify=$("mc-enable-notifications");
     syncNotificationControl();

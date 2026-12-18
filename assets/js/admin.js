@@ -92,7 +92,8 @@
     $("filePreview").hidden = true;
     $("filePreview").textContent = "";
     $("galleryPreview").hidden = true;
-    $("galleryPreview").textContent = "";\n    if ($("savedMediaPreview")) { $("savedMediaPreview").hidden = true; $("savedMediaPreview").innerHTML = ""; }
+    $("galleryPreview").textContent = "";
+    if ($("savedMediaPreview")) { $("savedMediaPreview").hidden = true; $("savedMediaPreview").innerHTML = ""; }
   }
 
   async function loadProfileEditor() {

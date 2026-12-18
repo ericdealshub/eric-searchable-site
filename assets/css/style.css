@@ -531,3 +531,17 @@ button,a,input,select,textarea{touch-action:manipulation}
  .chip{padding:7px 10px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
+
+
+/* SHOWCASE PUBLISHING — project, article, template and resource presentation */
+.showcase-fields{display:grid;gap:12px;padding:15px;border:1px solid #e1e6f0;border-radius:12px;background:#f8faff}
+.showcase-fields-title{margin:0;font:700 12px Manrope;color:#344054}
+.showcase-actions{display:flex;gap:7px;flex-wrap:wrap;padding:0 15px 15px}
+.showcase-action{display:inline-flex;align-items:center;justify-content:center;padding:8px 11px;border:1px solid #dce2ee;border-radius:8px;color:#3446b5;background:#fff;text-decoration:none;font-size:11px;font-weight:700}
+.showcase-action.primary{background:#5865e8;color:#fff;border-color:#5865e8}
+.showcase-action:hover{transform:translateY(-1px);box-shadow:0 5px 14px #18243b12}
+.showcase-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:20px 0}
+.showcase-gallery img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:10px;background:#eef1f6}
+.dialog-actions{padding:8px 0 15px}
+.resource-row .download-link{white-space:nowrap}
+@media(max-width:600px){.showcase-actions{padding:0 11px 12px}.showcase-action{font-size:10px;padding:8px 9px}.showcase-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -31,7 +31,10 @@
           <label>Short biography<textarea id="profileBiography" rows="4" maxlength="1000" placeholder="Write a short professional introduction about yourself."></textarea></label>
           <label>Profile photo<input id="profilePhotoFile" type="file" accept="image/*"></label>
           <div id="profilePhotoPreview" class="profile-admin-preview" hidden></div>
-          <button class="btn btn-danger profile-photo-remove" type="button" id="removeProfilePhotoBtn" hidden>Remove profile photo</button>
+          <div class="profile-photo-controls">
+            <button class="btn btn-danger profile-photo-remove" type="button" id="removeProfilePhotoBtn" hidden>Delete current profile photo</button>
+            <button class="btn profile-photo-clear" type="button" id="clearSelectedProfilePhotoBtn" hidden>Cancel selected photo</button>
+          </div>
           <label>Qualifications / certificates <span class="muted inline-hint">(one per line)</span><textarea id="profileQualifications" rows="5" placeholder="e.g. Certificate in ...&#10;Completed ... course&#10;Award ..."></textarea></label>
           <label>Upload certificate files <span class="muted inline-hint">(optional; select multiple)</span><input id="qualificationFiles" type="file" multiple accept="image/*,.pdf,.doc,.docx"></label>
           <div id="qualificationFilePreview" class="file-preview" hidden></div>

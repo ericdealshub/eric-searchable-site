@@ -79,6 +79,8 @@
     $("published").checked = true;
     $("filePreview").hidden = true;
     $("filePreview").textContent = "";
+    $("galleryPreview").hidden = true;
+    $("galleryPreview").textContent = "";
   }
 
   async function loadProfileEditor() {
@@ -308,6 +310,7 @@
 
       const file = $("file").files[0];
       const cover = $("cover").files[0];
+      const galleryFiles = Array.from($("gallery").files || []);
 
       const fileUrl = file
         ? await upload(file, "files")
@@ -332,7 +335,7 @@
         file_type: file ? file.type : (old.file_type || null),
         file_size: file ? file.size : (old.file_size || null),
         cover_url: coverUrl,
-        external_url: $("externalUrl").value.trim() || null,
+        external_url: $("externalUrl").value.trim() || null,\n        demo_url: $("demoUrl").value.trim() || null,\n        source_url: $("sourceUrl").value.trim() || null,\n        download_url: $("downloadUrl").value.trim() || null,\n        gallery_urls: galleryUrls,
         published: $("published").checked,
         updated_at: new Date().toISOString()
       };
@@ -383,7 +386,7 @@
     $("category").value = x.category || "";
     $("body").value = x.body || "";
     $("tags").value = (x.tags || []).join(", ");
-    $("externalUrl").value = x.external_url || "";
+    $("externalUrl").value = x.external_url || "";\n    $("demoUrl").value = x.demo_url || "";\n    $("sourceUrl").value = x.source_url || "";\n    $("downloadUrl").value = x.download_url || "";
     $("published").checked = !!x.published;
 
     $("editorTitle").textContent = "Edit content";
@@ -392,7 +395,7 @@
     $("filePreview").hidden = false;
     $("filePreview").textContent = [
       x.file_name ? "Attached: " + x.file_name : "No attached file",
-      x.cover_url ? "Cover image attached" : ""
+      x.cover_url ? "Cover image attached" : "",\n      (x.gallery_urls || []).length ? `${x.gallery_urls.length} gallery image(s)` : ""
     ].filter(Boolean).join(" · ");
 
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -504,7 +507,7 @@
     location.reload();
   });
 
-  $("file").addEventListener("change", () => {
+  $("gallery").addEventListener("change", () => {\n    const files = Array.from($("gallery").files || []);\n    const preview = $("galleryPreview");\n    preview.hidden = !files.length;\n    preview.textContent = files.length ? `${files.length} screenshot(s) selected: ${files.map(f => f.name).join(" · ")}` : "";\n  });\n\n  $("file").addEventListener("change", () => {
     const f = $("file").files[0];
 
     if (!f) {

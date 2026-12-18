@@ -769,3 +769,7 @@ button,a,input,select,textarea{touch-action:manipulation}
   .content-card .card-content p{font-size:8px;line-height:1.25}
   .content-card .card-more{font-size:8px;margin-top:3px}
 }
+
+
+/* DEVELOPER ROLE BESIDE PROFILE NAME */
+.profile-role{display:inline-block;margin-left:7px;padding:4px 8px;border:1px solid #8da0ff66;border-radius:999px;background:#8da0ff18;color:#b8c5ff;font:700 9px 'DM Mono',monospace;letter-spacing:1.2px;vertical-align:middle;}

@@ -338,7 +338,11 @@
         file_type: file ? file.type : (old.file_type || null),
         file_size: file ? file.size : (old.file_size || null),
         cover_url: coverUrl,
-        external_url: $("externalUrl").value.trim() || null,\n        demo_url: $("demoUrl").value.trim() || null,\n        source_url: $("sourceUrl").value.trim() || null,\n        download_url: $("downloadUrl").value.trim() || null,\n        gallery_urls: galleryUrls,
+        external_url: $("externalUrl").value.trim() || null,
+        demo_url: $("demoUrl").value.trim() || null,
+        source_url: $("sourceUrl").value.trim() || null,
+        download_url: $("downloadUrl").value.trim() || null,
+        gallery_urls: galleryUrls,
         published: $("published").checked,
         updated_at: new Date().toISOString()
       };
@@ -392,7 +396,9 @@
     $("externalUrl").value = x.external_url || "";
     $("demoUrl").value = x.demo_url || "";
     $("sourceUrl").value = x.source_url || "";
-    $("downloadUrl").value = x.download_url || "";\n    $("demoUrl").value = x.demo_url || "";\n    $("sourceUrl").value = x.source_url || "";\n    $("downloadUrl").value = x.download_url || "";
+    $("demoUrl").value = x.demo_url || "";
+    $("sourceUrl").value = x.source_url || "";
+    $("downloadUrl").value = x.download_url || "";
     $("published").checked = !!x.published;
 
     $("editorTitle").textContent = "Edit content";
@@ -401,7 +407,8 @@
     $("filePreview").hidden = false;
     $("filePreview").textContent = [
       x.file_name ? "Attached: " + x.file_name : "No attached file",
-      x.cover_url ? "Cover image attached" : "",\n      (x.gallery_urls || []).length ? `${x.gallery_urls.length} gallery image(s)` : ""
+      x.cover_url ? "Cover image attached" : "",
+      (x.gallery_urls || []).length ? `${x.gallery_urls.length} gallery image(s)` : ""
     ].filter(Boolean).join(" · ");
 
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -513,7 +520,7 @@
     location.reload();
   });
 
-  $("gallery").addEventListener("change", () => {\n    const files = Array.from($("gallery").files || []);\n    const preview = $("galleryPreview");\n    preview.hidden = !files.length;\n    preview.textContent = files.length ? `${files.length} screenshot(s) selected: ${files.map(f => f.name).join(" · ")}` : "";\n  });\n\n  $("gallery").addEventListener("change", () => {
+  $("gallery").addEventListener("change", () => {
     const files = Array.from($("gallery").files || []);
     const preview = $("galleryPreview");
     preview.hidden = !files.length;

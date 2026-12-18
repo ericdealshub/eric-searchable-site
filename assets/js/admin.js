@@ -200,6 +200,7 @@
         docs.map(d => d.name).join(" · ");
 
       $("profilePhotoFile").value = "";
+      $("clearSelectedProfilePhotoBtn").hidden = true;
       $("qualificationFiles").value = "";
 
       toast("Profile updated.");

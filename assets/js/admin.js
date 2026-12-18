@@ -432,10 +432,10 @@
     const gallery = Array.isArray(entry.gallery_urls) ? entry.gallery_urls : [];
     const blocks = [];
     if (entry.cover_url) {
-      blocks.push(`<div class="saved-media-item"><b>Cover image</b><button type="button" class="saved-media-open" data-media-url="${esc(entry.cover_url)}" data-media-type="image"><img src="${esc(entry.cover_url)}" alt="Saved cover image"><span>Tap to view full screen ↗</span></button></div>`);
+      blocks.push(`<div class="saved-media-item"><b>Cover image</b><div class="saved-media-actions"><button type="button" class="saved-media-open" data-media-url="${esc(entry.cover_url)}" data-media-type="image"><img src="${esc(entry.cover_url)}" alt="Saved cover image"><span>Tap to view full screen ↗</span></button><button type="button" class="saved-media-delete" data-delete-media="cover" data-media-url="${esc(entry.cover_url)}">Delete cover</button></div></div>`);
     }
     if (gallery.length) {
-      blocks.push(`<div class="saved-media-group"><b>Gallery screenshots (${gallery.length})</b><div class="saved-media-grid">${gallery.map((url,i)=>`<button type="button" class="saved-media-open" data-media-url="${esc(url)}" data-media-type="image" aria-label="View screenshot ${i+1}"><img src="${esc(url)}" alt="Saved screenshot ${i+1}"><span>View ↗</span></button>`).join("")}</div></div>`);
+      blocks.push(`<div class="saved-media-group"><b>Gallery screenshots (${gallery.length})</b><div class="saved-media-grid">${gallery.map((url,i)=>`<div class="saved-media-entry"><button type="button" class="saved-media-open" data-media-url="${esc(url)}" data-media-type="image" aria-label="View screenshot ${i+1}"><img src="${esc(url)}" alt="Saved screenshot ${i+1}"><span>View ↗</span></button><button type="button" class="saved-media-delete" data-delete-media="gallery" data-media-url="${esc(url)}">Delete</button></div>`).join("")}</div></div>`);
     }
     if (entry.file_url) {
       const type = entry.file_type || "";
@@ -460,6 +460,47 @@
       ? `<video src="${esc(url)}" controls autoplay playsinline></video>`
       : `<img src="${esc(url)}" alt="Full-size uploaded media">`;
     if (!dialog.open) dialog.showModal();
+  }
+
+  function getStorageObject(url) {
+    try {
+      const parsed = new URL(url);
+      const match = parsed.pathname.match(/\\/storage\\/v1\\/object\\/(?:public|sign|authenticated)\\/([^/]+)\\/(.+)$/);
+      if (!match) return null;
+      return { bucket: decodeURIComponent(match[1]), path: decodeURIComponent(match[2]) };
+    } catch (_) { return null; }
+  }
+
+  async function deleteSavedImage(button) {
+    const id = $("entryId").value;
+    const entry = entries.find(item => item.id === id);
+    const type = button.dataset.deleteMedia;
+    const url = button.dataset.mediaUrl;
+    if (!entry || !url || !["cover", "gallery"].includes(type)) return;
+    const label = type === "cover" ? "cover photo" : "screenshot";
+    if (!confirm("Permanently delete this " + label + "? This cannot be undone.")) return;
+    button.disabled = true;
+    try {
+      const object = getStorageObject(url);
+      if (object) {
+        const bucketName = cfg.STORAGE_BUCKET || "hub-media";
+        if (object.bucket !== bucketName) throw new Error("This image belongs to a different storage bucket and was not deleted.");
+        const { error: storageError } = await db.storage.from(bucketName).remove([object.path]);
+        if (storageError) throw storageError;
+      }
+      const patch = type === "cover"
+        ? { cover_url: null, updated_at: new Date().toISOString() }
+        : { gallery_urls: (entry.gallery_urls || []).filter(item => item !== url), updated_at: new Date().toISOString() };
+      const { data, error } = await db.from("hub_entries").update(patch).eq("id", id).select("*").single();
+      if (error) throw error;
+      entries = entries.map(item => item.id === id ? data : item);
+      renderSavedMedia(data);
+      toast(type === "cover" ? "Cover photo deleted." : "Screenshot deleted.");
+    } catch (err) {
+      console.error("Saved image deletion failed:", err);
+      toast(err.message || "Could not delete this image. Check Storage delete permissions.");
+      button.disabled = false;
+    }
   }
 
   async function remove(id) {
@@ -594,6 +635,8 @@
   });
 
   $("savedMediaPreview").addEventListener("click", e => {
+    const deleteButton = e.target.closest("[data-delete-media]");
+    if (deleteButton) { deleteSavedImage(deleteButton); return; }
     const target = e.target.closest("[data-media-url]");
     if (target) openAdminMedia(target.dataset.mediaUrl, target.dataset.mediaType || "image");
   });

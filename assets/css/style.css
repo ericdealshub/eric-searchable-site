@@ -922,3 +922,16 @@ button,a,input,select,textarea{touch-action:manipulation}
 .form-phase-actions{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding-top:8px;border-top:1px solid #edf0f5}
 .form-phase-actions .btn{min-width:115px}
 @media(max-width:600px){.admin-action-cards{grid-template-columns:1fr;gap:9px;margin:14px 0 18px}.admin-action-card{padding:13px}.form-phase-actions{position:sticky;bottom:0;padding:10px 0;background:#fff;z-index:2}.form-phase-actions .btn{flex:1}.form-phase-label{font-size:9px}}
+
+
+/* FOCUSED FORM MODE — hide dashboard controls while editing */
+#dashboard.form-focus>.dashboard-top,
+#dashboard.form-focus>.dashboard-stats,
+#dashboard.form-focus>.admin-action-cards,
+#dashboard.form-focus>.admin-footnote{display:none!important}
+#dashboard.form-focus[data-form-mode="profile"]>.admin-layout{display:none!important}
+#dashboard.form-focus[data-form-mode="content"]>#profileEditorPanel{display:none!important}
+#dashboard.form-focus .entries-card{display:none!important}
+#dashboard.form-focus #profileEditorPanel,
+#dashboard.form-focus #contentEditorPanel{width:100%;max-width:900px;margin:0 auto;}
+#dashboard.form-focus .admin-card{box-shadow:none;}

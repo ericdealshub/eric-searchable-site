@@ -10,10 +10,10 @@
   <meta name="theme-color" content="#101828"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>Admin Dashboard | Eric's Web Hub</title>
-  <link rel="stylesheet" href="assets/css/style.css?v=20261217-2">
+  <link rel="stylesheet" href="assets/css/style.css?v=20261218-4">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/admin.js"></script>
+  <script defer src="assets/js/admin.js?v=20261218-4"></script>
 </head>
 <body class="admin-body">
   <header class="site-header admin-header"><a class="brand" href="index.html"><span class="brand-mark">E</span><span>Eric's <b>Web Hub</b><small>PRIVATE PUBLISHING</small></span></a><a class="text-link" href="index.html">← View public site</a></header>
@@ -42,16 +42,16 @@
         <section class="admin-card editor-card"><div class="card-heading"><div><p class="eyebrow">PUBLISH SOMETHING</p><h2 id="editorTitle">Create new content</h2></div><button class="text-link" type="button" id="resetForm">Clear form</button></div>
           <form id="contentForm" class="stack-form">
             <input type="hidden" id="entryId">
-            <label>Content type<select id="kind" required><option value="project">Project</option><option value="resource">Useful resource</option></select></label>
+            <label>Content type<select id="kind" required><option value="project">Project / case study</option><option value="article">Article / tutorial</option><option value="template">Template</option><option value="resource">Resource / guide</option></select></label>
             <label>Title<input id="title" maxlength="120" required placeholder="Give it a clear title"></label>
             <label>Short description<textarea id="summary" rows="3" maxlength="300" required placeholder="A short introduction shown on cards"></textarea></label>
             <label>Category<input id="category" maxlength="60" placeholder="e.g. Web development, Education, Design"></label>
             <label>Full article / details<textarea id="body" rows="7" placeholder="Write the full article, project details or notes here."></textarea></label>
             <label>Tags <span class="muted inline-hint">(comma separated)</span><input id="tags" placeholder="HTML, CSS, JavaScript"></label>
             <div class="upload-box"><div><strong>Attach a file</strong><p class="muted">Photos, videos, audio and documents (PDF, DOCX, ZIP, etc.). Maximum 50 MB per file on the free plan.</p></div><input id="file" type="file" accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.zip,.csv"></div>
-            <label>Cover image <span class="muted inline-hint">(optional; for cards)</span><input id="cover" type="file" accept="image/*"></label>
-            <label>External link <span class="muted inline-hint">(optional; e.g. live demo or GitHub)</span><input id="externalUrl" type="url" placeholder="https://..."></label>
-            <div id="filePreview" class="file-preview" hidden></div>
+            <label>Cover image <span class="muted inline-hint">(main thumbnail / preview)</span><input id="cover" type="file" accept="image/*"></label><label>Gallery screenshots <span class="muted inline-hint">(optional; select multiple project images)</span><input id="gallery" type="file" accept="image/*" multiple></label>
+            <div class="showcase-fields"><p class="showcase-fields-title">Project & resource links</p><label>Live demo / website URL<input id="demoUrl" type="url" placeholder="https://your-live-project..."></label><label>Source code / GitHub URL<input id="sourceUrl" type="url" placeholder="https://github.com/..."></label><label>Template / download URL<input id="downloadUrl" type="url" placeholder="https://..."></label><label>Additional related link<input id="externalUrl" type="url" placeholder="Documentation, reference or related page"></label></div>
+            <div id="filePreview" class="file-preview" hidden></div><div id="galleryPreview" class="file-preview" hidden></div>
             <label class="publish-toggle"><input id="published" type="checkbox" checked><span><b>Publish immediately</b><small>Turn this off to save as a private draft.</small></span></label>
             <button class="btn btn-primary" id="saveBtn" type="submit">Publish content →</button><p class="form-message" id="saveMessage"></p>
           </form>

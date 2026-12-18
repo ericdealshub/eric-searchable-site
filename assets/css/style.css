@@ -571,3 +571,26 @@ button,a,input,select,textarea{touch-action:manipulation}
  .content-card .card-content h3{font-size:14px}
  .content-card .card-content p{font-size:11px}
 }
+
+
+/* SAVED PROJECT MEDIA PREVIEWS + FULL-SCREEN IMAGE VIEWERS */
+.saved-media-preview{display:grid;gap:14px;padding:13px;border:1px solid #dfe5f0;border-radius:12px;background:#f8faff}
+.saved-media-preview[hidden]{display:none}
+.saved-media-item,.saved-media-group{display:grid;gap:8px;min-width:0}
+.saved-media-item>b,.saved-media-group>b{font-size:11px;color:#344054}
+.saved-media-open{display:inline-flex;position:relative;align-items:center;justify-content:center;max-width:100%;padding:0;border:0;background:#e9edf5;border-radius:10px;overflow:hidden;cursor:zoom-in;text-align:left}
+.saved-media-open img{display:block;width:100%;max-width:260px;max-height:210px;object-fit:contain}
+.saved-media-open video{display:block;width:100%;max-width:300px;max-height:210px}
+.saved-media-open span{padding:8px 10px;font-size:10px;color:#4454c7}
+.saved-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:9px}
+.saved-media-grid .saved-media-open{width:100%;min-height:85px;flex-direction:column}
+.saved-media-grid .saved-media-open img{width:100%;height:105px;object-fit:cover}
+.media-viewer-dialog{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:58px 12px 14px;border:0;border-radius:0;background:#070b14;color:#fff;overflow:hidden}
+.media-viewer-dialog[open]{display:flex;align-items:center;justify-content:center}
+.media-viewer-dialog::backdrop{background:#070b14}
+.media-viewer-dialog>img{display:block;width:100%;height:100%;max-width:1500px;max-height:calc(100svh - 75px);object-fit:contain}
+.media-viewer-dialog #adminMediaViewerContent{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.media-viewer-dialog #adminMediaViewerContent img,.media-viewer-dialog #adminMediaViewerContent video{max-width:100%;max-height:calc(100svh - 75px);object-fit:contain}
+.media-viewer-close{position:absolute;z-index:3;top:10px;right:12px;width:42px;height:42px;border:1px solid #ffffff55;border-radius:50%;background:#ffffff1c;color:#fff;font-size:28px;cursor:pointer}
+.fullscreen-media-trigger{cursor:zoom-in}
+@media(max-width:600px){.media-viewer-dialog{padding:58px 8px 10px}.saved-media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

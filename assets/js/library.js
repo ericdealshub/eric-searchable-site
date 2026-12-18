@@ -64,7 +64,7 @@
    const page=await pdfDoc.getPage(n),viewport=page.getViewport({scale:pdfScale});
    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
    canvas.width=Math.ceil(viewport.width*outputScale);canvas.height=Math.ceil(viewport.height*outputScale);
-   canvas.dataset.page=n;canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";
+   canvas.dataset.page=n;canvas.setAttribute("role","button");canvas.setAttribute("tabindex","0");canvas.setAttribute("aria-label","Open PDF page "+n+" in full screen");canvas.title="Tap to view this page full screen";canvas.style.width=viewport.width+"px";canvas.style.height=viewport.height+"px";
    canvas.style.maxWidth="none";canvas.style.background="#fff";canvas.style.margin="0 auto 12px";canvas.style.display="block";
    await page.render({canvasContext:ctx,viewport, transform:outputScale===1?null:[outputScale,0,0,outputScale,0,0]}).promise;
    fragment.appendChild(canvas);
@@ -75,7 +75,7 @@
  async function showPdf(url,name){
   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",()=>!!window.pdfjsLib);
   const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  $("player-stage").innerHTML='<div class="document-tools"><button data-doc-page="-1">← Previous</button><span id="doc-page-label">Page 1</span><button data-doc-page="1">Next →</button><button data-doc-zoom="-">−</button><button data-doc-zoom="+">＋</button></div><div id="pdf-pages" class="pdf-pages"><p class="status">Loading document…</p></div>';
+  $("player-stage").innerHTML='<div class="document-tools"><button data-doc-page="-1">← Previous</button><span id="doc-page-label">Page 1 of 1</span><button data-doc-page="1">Next →</button><button data-doc-zoom="-">−</button><button data-doc-zoom="+">＋</button><button type="button" data-pdf-fullscreen>⛶ Fullscreen page</button></div><div id="pdf-pages" class="pdf-pages"><p class="status">Loading document…</p></div>';
   const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this PDF ("+response.status+").");
   const bytes=await response.arrayBuffer();pdfDoc=await lib.getDocument({data:bytes}).promise;pdfPage=1;
   const first=await pdfDoc.getPage(1),base=first.getViewport({scale:1}),host=$("pdf-pages");
@@ -131,6 +131,9 @@
  $("hero-play").addEventListener("click",()=>{const f=files.find(x=>String(x.id)===$("hero-play").dataset.play);if(f)play(f);});
  $("player-stage").addEventListener("click",e=>{
   const media=$("player-stage").querySelector("video,audio");
+  const pdfCanvas=e.target.closest("#pdf-pages canvas[data-page]");
+  if(pdfCanvas&&pdfDoc){pdfPage=Number(pdfCanvas.dataset.page)||1;$("doc-page-label").textContent="Page "+pdfPage+" of "+pdfDoc.numPages;if(pdfCanvas.requestFullscreen){pdfCanvas.requestFullscreen().catch(()=>{});}else if(pdfCanvas.webkitRequestFullscreen){pdfCanvas.webkitRequestFullscreen();}}
+  if(e.target.matches("[data-pdf-fullscreen]")&&pdfDoc){const page=$("pdf-pages").querySelector('canvas[data-page="'+pdfPage+'"]');if(page){if(page.requestFullscreen)page.requestFullscreen().catch(()=>{});else if(page.webkitRequestFullscreen)page.webkitRequestFullscreen();}}
   if(e.target.matches("[data-seek]")&&media)media.currentTime=Math.max(0,media.currentTime+Number(e.target.dataset.seek));
   if(e.target.matches("[data-fullscreen]")){const el=$("player-stage").querySelector("video,.image-canvas");if(el&&el.requestFullscreen)el.requestFullscreen();}
   if(e.target.matches("[data-zoom]")){const img=$("[data-view-image]");if(img){let z=Number(img.dataset.zoom||1)*(e.target.dataset.zoom==="+"?1.2:1/1.2);z=Math.min(5,Math.max(.25,z));img.dataset.zoom=z;img.style.transform="scale("+z+")";}}

@@ -272,3 +272,5 @@ html,body{width:100%;overflow-x:clip}
  .video-tools button{padding:4px}
  .video-tools select{max-width:70px}
 }
+
+.video-viewport[style*="aspect-ratio"]{width:100%;margin:auto}

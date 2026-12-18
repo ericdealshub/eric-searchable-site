@@ -142,8 +142,14 @@
         name.textContent = data.display_name;
       }
 
-      if (data.bio && bio) {
-        bio.textContent = data.bio;
+      if (bio) {
+        bio.replaceChildren();
+        const parts = String(data.bio || "").split(/\n\s*\n/).map(part => part.trim()).filter(Boolean);
+        parts.forEach(part => {
+          const paragraph = document.createElement("p");
+          paragraph.textContent = part;
+          bio.appendChild(paragraph);
+        });
       }
 
       if (data.profile_photo_url && photo) {

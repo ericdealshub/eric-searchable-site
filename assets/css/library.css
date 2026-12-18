@@ -168,3 +168,12 @@ html,body{width:100%;overflow-x:clip}
 .pdf-reading-mode .pdf-pages canvas[data-page].is-active:active{cursor:grabbing}
 .pdf-reading-mode .pdf-gesture-hint{font-size:10px}
 @media(max-width:600px){.pdf-reading-mode{height:calc(100dvh - 150px);min-height:300px}.pdf-reading-mode .pdf-toolbar{gap:5px}.pdf-reading-mode .pdf-pages{padding:6px}}
+
+/* Smooth single-page reader interaction */
+.pdf-reading-mode{height:min(82vh,900px);min-height:320px;contain:layout paint}
+.pdf-reading-mode .pdf-toolbar{flex-wrap:wrap;gap:7px}
+.pdf-reading-mode .pdf-pages{overflow:auto;overflow-x:auto;overflow-y:auto;touch-action:pan-x pan-y;overscroll-behavior:contain;scroll-behavior:auto;-webkit-overflow-scrolling:touch;contain:strict}
+.pdf-reading-mode .pdf-pages canvas[data-page].is-active{display:block!important;max-width:none!important;max-height:none!important;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;will-change:width,height}
+.pdf-reading-mode .pdf-pages canvas[data-page]:not(.is-active){display:none!important}
+.pdf-reading-mode .pdf-gesture-hint{flex-basis:100%;text-align:center;line-height:1.35}
+@media(max-width:600px){.pdf-reading-mode{height:calc(100dvh - 130px);min-height:280px}.pdf-reading-mode .pdf-toolbar{gap:5px;padding:6px 4px}.pdf-reading-mode .pdf-pages{padding:4px}}

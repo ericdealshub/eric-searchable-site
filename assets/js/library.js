@@ -26,7 +26,8 @@
  function card(f,small=false){
   const m=mime(f),kind=isDocument(f)?"document":m.split("/")[0],name=String(f.name||"Untitled"),ext=name.includes(".")?name.split(".").pop().toUpperCase():"FILE";
   const preview=kind==="image"&&f.preview_url?'<img src="'+esc(f.preview_url)+'" alt="" loading="lazy">':"";
-  const art=preview||'<img class="category-art" src="'+artwork(kind,ext)+'" alt="'+esc(kind+" thumbnail")+'">';
+  const symbols={document:"▤",audio:"♫",video:"▶",image:"▧",file:"↗"};
+  const art=preview||'<div class="category-art category-art-'+esc(kind)+'"><span class="category-symbol">'+(symbols[kind]||"↗")+'</span><small>'+(kind==="document"?"DOCUMENT":kind==="audio"?"AUDIO":kind==="video"?"VIDEO":kind==="image"?"PHOTO":esc(ext))+'</small></div>';
   return '<article class="'+(small?"poster-card":"poster-tile")+'" data-play="'+esc(f.id)+'"><div class="poster-art kind-'+esc(kind)+'" '+(kind==="video"||kind==="image"?'data-thumb-id="'+esc(f.id)+'"':"")+'>'+art+'<span class="poster-play">▶</span></div><strong class="poster-title" title="'+esc(name)+'">'+esc(name)+'</strong><span class="poster-sub">'+(kind==="video"?"VIDEO":kind==="audio"?"AUDIO":kind==="image"?"PHOTO":ext)+" · "+size(Number(f.size_bytes))+'</span></article>';
  }
  function empty(msg){return '<div class="empty">'+msg+'</div>';}
@@ -44,7 +45,7 @@
   renderSection("recent-row",files,f=>card(f,true),"recent-more",3);
   renderSection("movie-grid",videos,f=>card(f),"movie-more");
   const music=$("music-list"),musicExpanded=expandedSections.has("music-list");
-  music.innerHTML=(musicExpanded?audio:audio.slice(0,sectionLimit)).map((f,i)=>'<div class="track" data-play="'+esc(f.id)+'"><span class="track-icon">♫</span><span class="track-main"><strong class="track-title" title="'+esc(f.name)+'">'+esc(f.name)+'</strong><small class="track-sub">Track '+String(i+1).padStart(2,"0")+' · '+size(Number(f.size_bytes))+'</small></span><span class="track-time">▶</span></div>').join("")||empty("No music yet. Upload audio files in Media Corner.");
+  music.innerHTML=(musicExpanded?audio:audio.slice(0,sectionLimit)).map((f,i)=>'<div class="track" data-play="'+esc(f.id)+'"><span class="track-icon"><b>♫</b><small>AUDIO</small></span><span class="track-main"><strong class="track-title" title="'+esc(f.name)+'">'+esc(f.name)+'</strong><small class="track-sub">Track '+String(i+1).padStart(2,"0")+' · '+size(Number(f.size_bytes))+'</small></span><span class="track-time">▶</span></div>').join("")||empty("No music yet. Upload audio files in Media Corner.");
   const musicMore=$("music-more");musicMore.hidden=audio.length<=sectionLimit;musicMore.textContent=musicExpanded?"Show less":"Show all "+audio.length;musicMore.dataset.section="music-list";
   renderSection("document-grid",documents,f=>card(f),"document-more");
   renderSection("photo-grid",images,f=>card(f),"photo-more");
@@ -99,8 +100,8 @@
    active=f;$("player-title").textContent=f.name;$("player-detail").textContent=mime(f)+" · "+size(Number(f.size_bytes));
    $("player-stage").innerHTML='<p class="status">Preparing secure media…</p>';$("player-modal").hidden=false;
    const url=await mediaUrl(f),m=mime(f);
-   if(m.startsWith("video/")) $("player-stage").innerHTML='<div class="media-tools video-tools"><button data-seek="-10">↶ 10s</button><label>Speed <select data-rate><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label><label>Aspect <select data-video-ratio><option value="auto">Original</option><option value="16 / 9">16:9</option><option value="4 / 3">4:3</option><option value="1 / 1">1:1</option><option value="21 / 9">21:9</option></select></label><label>Fit <select data-video-fit><option value="contain">Fit</option><option value="cover">Fill / crop</option><option value="fill">Stretch</option></select></label><button data-seek="10">10s ↷</button><button data-fullscreen>⛶ Fullscreen</button></div><div class="video-viewport"><video crossorigin="anonymous" controls autoplay playsinline preload="metadata" src="'+esc(url)+'"></video><div class="gesture-hud" aria-live="polite"></div></div><div class="player-adjustments"><label>Brightness <input data-brightness type="range" min="30" max="180" value="100"><output data-brightness-value>100%</output></label><label>Volume boost <input data-volume type="range" min="0" max="200" value="100"><output data-volume-value>100%</output></label></div><p class="gesture-hint">Swipe up/down on the left side to adjust brightness · Swipe up/down on the right side to adjust volume</p>';
-   else if(m.startsWith("audio/")) $("player-stage").innerHTML='<div class="audio-player-tools"><button data-seek="-15">↶ 15s</button><label>Speed <select data-rate><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label><button data-seek="15">15s ↷</button></div><audio controls autoplay src="'+esc(url)+'"></audio>';
+   if(m.startsWith("video/")) $("player-stage").innerHTML='<div class="media-tools video-tools"><button data-seek="-10">↶ 10s</button><label>Speed <select data-rate><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label><label>Aspect <select data-video-ratio><option value="auto">Original</option><option value="16 / 9">16:9</option><option value="4 / 3">4:3</option><option value="1 / 1">1:1</option><option value="21 / 9">21:9</option></select></label><label>Fit <select data-video-fit><option value="contain">Fit</option><option value="cover">Fill / crop</option><option value="fill">Stretch</option></select></label><button data-seek="10">10s ↷</button><button data-fullscreen>⛶ Fullscreen</button></div><div class="video-viewport"><video crossorigin="anonymous" controls autoplay playsinline preload="metadata" src="'+esc(url)+'"></video><div class="gesture-surface" aria-label="Swipe left half for brightness and right half for volume"></div><div class="gesture-hud" aria-live="polite"></div></div><div class="player-adjustments"><label>Brightness <input data-brightness type="range" min="30" max="180" value="100"><output data-brightness-value>100%</output></label><label>Volume boost <input data-volume type="range" min="0" max="300" value="100"><output data-volume-value>100%</output></label></div><p class="gesture-hint">Swipe vertically on the left half for brightness and the right half for volume. Boost supports up to 300% when browser and media-server CORS allow it.</p>';
+   else if(m.startsWith("audio/")) $("player-stage").innerHTML='<div class="audio-player-tools"><button data-seek="-15">↶ 15s</button><label>Speed <select data-rate><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label><button data-seek="15">15s ↷</button></div><audio crossorigin="anonymous" controls autoplay src="'+esc(url)+'"></audio><div class="player-adjustments"><label>Volume boost <input data-volume type="range" min="0" max="300" value="100"><output data-volume-value>100%</output></label></div><p class="gesture-hint">Volume boost up to 300% may work when browser and media-server CORS allow it.</p>';
    else if(m.startsWith("image/")) $("player-stage").innerHTML='<div class="image-view-tools"><button data-zoom="-">−</button><button data-zoom="+">＋</button><button data-rotate>↻ Rotate</button><button data-fullscreen>⛶ Fullscreen</button><button data-reset-image>Reset</button></div><div class="image-canvas"><img data-view-image src="'+esc(url)+'" alt="'+esc(f.name)+'"></div>';
    else if(m==="application/pdf") await showPdf(url,f.name);
    else if(isDocument(f)) await showTextOrOffice(url,f);
@@ -244,7 +245,7 @@
  });
  $("hero-play").addEventListener("click",()=>{const f=files.find(x=>String(x.id)===$("hero-play").dataset.play);if(f)play(f);});
 
- let playerAudioContext=null,playerAudioSource=null,playerGain=null,gestureStart=null;
+ let playerAudioContext=null,playerAudioSource=null,playerGain=null,playerCompressor=null,gestureStart=null,gestureMovedAt=0;
  function setVideoBrightness(value){
   const video=$("player-stage").querySelector("video");if(!video)return;
   const n=Math.max(.3,Math.min(1.8,Number(value)/100));video.style.filter="brightness("+n+")";
@@ -253,31 +254,42 @@
  }
  async function setVideoVolume(value){
   const media=$("player-stage").querySelector("video,audio");if(!media)return;
-  const n=Math.max(0,Math.min(2,Number(value)/100));
+  const n=Math.max(0,Math.min(3,Number(value)/100));
   const out=$("[data-volume-value]");if(out)out.textContent=Math.round(n*100)+"%";
   const slider=$("[data-volume]");if(slider)slider.value=String(Math.round(n*100));
   try{
    if(n>1&&!playerGain){
     const AudioCtx=window.AudioContext||window.webkitAudioContext;
-    if(!AudioCtx)throw Error("Audio boost is not supported in this browser.");
+    if(!AudioCtx)throw Error("Audio amplification is not supported in this browser.");
     playerAudioContext=new AudioCtx();
     playerAudioSource=playerAudioContext.createMediaElementSource(media);
     playerGain=playerAudioContext.createGain();
-    playerAudioSource.connect(playerGain);playerGain.connect(playerAudioContext.destination);
+    playerCompressor=playerAudioContext.createDynamicsCompressor();
+    playerCompressor.threshold.value=-8;
+    playerCompressor.knee.value=12;
+    playerCompressor.ratio.value=8;
+    playerCompressor.attack.value=.003;
+    playerCompressor.release.value=.25;
+    playerAudioSource.connect(playerGain);
+    playerGain.connect(playerCompressor);
+    playerCompressor.connect(playerAudioContext.destination);
     media.volume=1;
    }
-   if(playerGain){await playerAudioContext.resume();playerGain.gain.setTargetAtTime(n,playerAudioContext.currentTime,.04);media.volume=1;}
-   else media.volume=Math.min(1,n);
+   if(playerGain){
+    await playerAudioContext.resume();
+    playerGain.gain.setTargetAtTime(n,playerAudioContext.currentTime,.035);
+    media.volume=1;
+   }else media.volume=Math.min(1,n);
   }catch(err){
-   console.warn("Volume boost unavailable:",err);
+   console.warn("Audio amplification unavailable:",err);
    media.volume=Math.min(1,n);
-   if(out)out.textContent=Math.min(100,Math.round(n*100))+"% (device limit)";
-   if(n>1)toast("Volume boost is unavailable for this file or browser. Standard volume remains available.");
+   if(out)out.textContent=Math.min(100,Math.round(n*100))+"% (standard)";
+   if(n>1)toast("Boost could not start for this file. Check the media server's CORS settings; standard volume is still available.");
   }
  }
  function closePlayerAudio(){
   try{if(playerAudioContext&&playerAudioContext.state!=="closed")playerAudioContext.close();}catch(_){}
-  playerAudioContext=null;playerAudioSource=null;playerGain=null;gestureStart=null;
+  playerAudioContext=null;playerAudioSource=null;playerGain=null;playerCompressor=null;gestureStart=null;
  }
 
  $("player-stage").addEventListener("click",e=>{
@@ -371,6 +383,42 @@
    }
   }
  },{passive:true});
+ let activeSwipe=null;
+ $("player-stage").addEventListener("touchstart",e=>{
+  const surface=e.target.closest(".gesture-surface");
+  if(!surface||e.touches.length!==1)return;
+  const t=e.touches[0],r=surface.getBoundingClientRect();
+  activeSwipe={surface,side:t.clientX<r.left+r.width/2?"left":"right",lastY:t.clientY,startY:t.clientY,moved:false};
+ },{passive:true});
+ $("player-stage").addEventListener("touchmove",e=>{
+  if(!activeSwipe||e.touches.length!==1)return;
+  const t=e.touches[0],total=t.clientY-activeSwipe.startY;
+  if(Math.abs(total)>8){e.preventDefault();activeSwipe.moved=true;gestureMovedAt=Date.now();}
+  if(!activeSwipe.moved)return;
+  const delta=activeSwipe.lastY-t.clientY;activeSwipe.lastY=t.clientY;
+  if(activeSwipe.side==="left"){
+   const slider=$("[data-brightness]");if(!slider)return;
+   setVideoBrightness(Math.max(30,Math.min(180,Number(slider.value)+delta*.55)));
+  }else{
+   const slider=$("[data-volume]");if(!slider)return;
+   setVideoVolume(Math.max(0,Math.min(300,Number(slider.value)+delta*.9)));
+  }
+ },{passive:false});
+ $("player-stage").addEventListener("touchend",e=>{
+  if(!activeSwipe)return;
+  const moved=activeSwipe.moved,side=activeSwipe.side,slider=$(side==="left"?"[data-brightness]":"[data-volume]");
+  activeSwipe=null;
+  if(moved&&slider){
+   const hud=$(".gesture-hud");
+   if(hud){hud.textContent=(side==="left"?"☼ ":"🔊 ")+Math.round(Number(slider.value))+"%";hud.classList.add("visible");clearTimeout(hud._hideTimer);hud._hideTimer=setTimeout(()=>hud.classList.remove("visible"),900);}
+  }
+ },{passive:true});
+ $("player-stage").addEventListener("click",e=>{
+  if(e.target.closest(".gesture-surface")){
+   if(Date.now()-gestureMovedAt<450)return;
+   const v=$("player-stage").querySelector("video");if(v){if(v.paused)v.play().catch(()=>{});else v.pause();}
+  }
+ });
  $("player-stage").addEventListener("input",e=>{
   if(e.target.matches("[data-brightness]"))setVideoBrightness(e.target.value);
   if(e.target.matches("[data-volume]"))setVideoVolume(e.target.value);

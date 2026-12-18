@@ -176,6 +176,20 @@ export default {async fetch(request,env){
    const results=[],errors=[];for(const c of connections){try{results.push(await syncGoogleAccount(env,uid,c));}catch(e){errors.push((c.account_email||"Google Drive")+": "+e.message);}}
    return json({ok:errors.length===0,results,errors,total:results.reduce((n,x)=>n+x.files,0)},200,allowed);
   }
+  if(request.method==="POST"&&url.pathname==="/api/providers/google/diagnose"){
+   const b=await request.json(),file=await googleFileRow(env,uid,String(b.recordId||""));
+   const connection=await getGoogleConnection(env,uid,file.provider_connection_id);
+   if(!connection)throw Error("The Google account linked to this file is disconnected.");
+   const access=await googleAccess(env,connection),native=!!file.provider_metadata?.native;
+   const metaUrl="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"?fields=id,name,mimeType,trashed,webViewLink&supportsAllDrives=true";
+   const meta=await fetch(metaUrl,{headers:{Authorization:"Bearer "+access}});
+   const metaText=await meta.text();let metaData={};try{metaData=JSON.parse(metaText);}catch{}
+   if(!meta.ok)return json({stage:"Google file details",status:meta.status,message:metaData.error?.message||metaText.slice(0,400)||meta.statusText,fileName:file.name,account:connection.account_email},200,allowed);
+   const mediaUrl=native?"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"/export?mimeType=application/pdf":"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"?alt=media&supportsAllDrives=true";
+   const media=await fetch(mediaUrl,{headers:{Authorization:"Bearer "+access,Range:"bytes=0-0"}});
+   if(!media.ok){const raw=await media.text().catch(()=>"");let problem={};try{problem=JSON.parse(raw);}catch{}return json({stage:"Google media download",status:media.status,message:problem.error?.message||raw.slice(0,400)||media.statusText,fileName:file.name,account:connection.account_email,googleMime:metaData.mimeType},200,allowed);}
+   return json({stage:"Google API access successful",status:media.status,message:"Google returned the file bytes successfully. If playback still fails, the problem is in the Media Corner stream or the phone browser's media decoder.",fileName:file.name,account:connection.account_email,googleMime:metaData.mimeType,contentType:media.headers.get("Content-Type"),contentRange:media.headers.get("Content-Range")},200,allowed);
+  }
   if(request.method==="POST"&&url.pathname==="/api/providers/google/url"){
    const b=await request.json(),file=await googleFileRow(env,uid,String(b.recordId||""));const native=!!file.provider_metadata?.native;
    const payload=b64(enc(JSON.stringify({uid,rowId:file.id,exp:Math.floor(Date.now()/1000)+3600,exportPdf:native}))),token=payload+"."+await sign(payload,env.DOWNLOAD_SECRET);

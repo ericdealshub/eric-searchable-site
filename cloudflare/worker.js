@@ -9,6 +9,64 @@ async function validToken(token,secret){try{const pair=token.split(".");if(pair.
 function fromB64url(s){let v=s.split("-").join("+").split("_").join("/");while(v.length%4)v+="=";return Uint8Array.from(atob(v),c=>c.charCodeAt(0));}
 async function sealCredentials(value,secret){if(!secret)throw Error("DOWNLOAD_SECRET is not configured.");const raw=await crypto.subtle.digest("SHA-256",enc("Eric Media Corner token encryption v1:"+secret)),key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]),iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc(JSON.stringify(value)));return "v1."+b64(iv)+"."+b64(cipher);}
 async function verifyOAuthState(state,secret){try{const p=state.split(".");if(p.length!==2||!secret||await sign(p[0],secret)!==p[1])return null;const d=JSON.parse(new TextDecoder().decode(fromB64url(p[0])));return d.exp>Date.now()/1000?d:null;}catch{return null;}}
+
+async function openCredentials(value,secret){
+ if(!secret||!value||!value.startsWith("v1."))throw Error("Google connection credentials are unavailable. Reconnect the account.");
+ const p=value.split("."),raw=await crypto.subtle.digest("SHA-256",enc("Eric Media Corner token encryption v1:"+secret)),key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
+ const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:fromB64url(p[1])},key,fromB64url(p[2]));
+ return JSON.parse(new TextDecoder().decode(plain));
+}
+const sbHeaders=env=>({apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY,"Content-Type":"application/json"});
+async function getGoogleConnection(env,uid,id){
+ const base=env.SUPABASE_URL.replace(/\/$/,""),url=base+"/rest/v1/hub_storage_connections?select=*&user_id=eq."+encodeURIComponent(uid)+"&provider=eq.google_drive"+(id?"&id=eq."+encodeURIComponent(id):"")+"&status=eq.connected";
+ const r=await fetch(url,{headers:sbHeaders(env)});if(!r.ok)throw Error("Could not load Google Drive connection.");const rows=await r.json();return id?(rows[0]||null):rows;
+}
+async function googleAccess(env,connection){
+ let c=await openCredentials(connection.encrypted_credentials,env.DOWNLOAD_SECRET);
+ if(!c.access_token||Number(c.expires_at||0)<Date.now()+60000){
+  if(!c.refresh_token)throw Error("Google session expired. Reconnect "+(connection.account_email||"this account")+".");
+  const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,refresh_token:c.refresh_token,grant_type:"refresh_token"})}),t=await r.json();
+  if(!r.ok||!t.access_token)throw Error("Google could not refresh "+(connection.account_email||"an account")+"; reconnect it.");
+  c={...c,access_token:t.access_token,expires_at:Date.now()+Number(t.expires_in||3600)*1000,token_type:t.token_type||"Bearer"};
+  const encrypted=await sealCredentials(c,env.DOWNLOAD_SECRET),base=env.SUPABASE_URL.replace(/\/$/,"");
+  await fetch(base+"/rest/v1/hub_storage_connections?id=eq."+encodeURIComponent(connection.id),{method:"PATCH",headers:{...sbHeaders(env),Prefer:"return=minimal"},body:JSON.stringify({encrypted_credentials:encrypted,updated_at:new Date().toISOString(),status:"connected",last_error:null})});
+ }
+ return c.access_token;
+}
+async function driveJson(url,token){const r=await fetch(url,{headers:{Authorization:"Bearer "+token}});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error?.message||"Google Drive request failed ("+r.status+").");return d;}
+async function syncGoogleAccount(env,uid,connection){
+ const token=await googleAccess(env,connection),all=[];let pageToken="";
+ do{
+  const params=new URLSearchParams({q:"trashed = false",pageSize:"1000",orderBy:"folder,name",fields:"nextPageToken,files(id,name,mimeType,size,modifiedTime,parents,webViewLink)",includeItemsFromAllDrives:"true",supportsAllDrives:"true"});
+  if(pageToken)params.set("pageToken",pageToken);
+  const d=await driveJson("https://www.googleapis.com/drive/v3/files?"+params.toString(),token);all.push(...(d.files||[]));pageToken=d.nextPageToken||"";
+  if(all.length>50000)throw Error("This Drive contains more than 50,000 items; narrow the sync before retrying.");
+ }while(pageToken);
+ const folders=new Map(all.filter(x=>x.mimeType==="application/vnd.google-apps.folder").map(x=>[x.id,x]));
+ const pathCache=new Map();
+ function folderPath(id,seen=new Set()){
+  if(!id||seen.has(id))return "";if(pathCache.has(id))return pathCache.get(id);
+  seen.add(id);const item=folders.get(id);if(!item)return "";
+  const parent=(item.parents||[]).find(x=>folders.has(x));const path=[folderPath(parent,seen),item.name||"Folder"].filter(Boolean).join("/");pathCache.set(id,path);return path;
+ }
+ const prefix="Google Drive/"+(connection.account_email||connection.display_name||"Google account");
+ const rows=all.filter(x=>x.mimeType!=="application/vnd.google-apps.folder").map(x=>{
+  const parents=(x.parents||[]),parent=parents.find(p=>folders.has(p)),path=[prefix,folderPath(parent)].filter(Boolean).join("/");
+  return {user_id:uid,name:x.name||"Untitled",folder_path:path,object_key:null,mime_type:x.mimeType||"application/octet-stream",size_bytes:Number(x.size)||0,last_modified:x.modifiedTime?Date.parse(x.modifiedTime):null,storage_provider:"google_drive",external_file_id:x.id,external_url:null,provider_connection_id:connection.id,provider_metadata:{parents,webViewLink:x.webViewLink||null,native:String(x.mimeType||"").startsWith("application/vnd.google-apps."),account_email:connection.account_email||null},is_published:false};
+ });
+ const base=env.SUPABASE_URL.replace(/\/$/,"");
+ for(let i=0;i<rows.length;i+=250){
+  const batch=rows.slice(i,i+250),r=await fetch(base+"/rest/v1/hub_private_files?on_conflict=user_id,storage_provider,provider_connection_id,external_file_id",{method:"POST",headers:{...sbHeaders(env),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(batch)});
+  if(!r.ok){const e=await r.text();throw Error("Could not save Google Drive index: "+e.slice(0,240));}
+ }
+ await fetch(base+"/rest/v1/hub_storage_connections?id=eq."+encodeURIComponent(connection.id),{method:"PATCH",headers:{...sbHeaders(env),Prefer:"return=minimal"},body:JSON.stringify({last_synced_at:new Date().toISOString(),status:"connected",last_error:null,updated_at:new Date().toISOString()})});
+ return {account:connection.account_email||connection.display_name||"Google Drive",files:rows.length};
+}
+async function googleFileRow(env,uid,fileId){
+ const base=env.SUPABASE_URL.replace(/\/$/,""),r=await fetch(base+"/rest/v1/hub_private_files?select=*&user_id=eq."+encodeURIComponent(uid)+"&storage_provider=eq.google_drive&external_file_id=eq."+encodeURIComponent(fileId),{headers:sbHeaders(env)});
+ if(!r.ok)throw Error("Could not verify the Google Drive file.");const rows=await r.json();if(!rows[0])throw Error("Google Drive file not found in your library.");return rows[0];
+}
+
 function htmlRedirect(ok,message){const target="https://ericdealshub.github.io/eric-searchable-site/media.html?google_connection="+(ok?"success":"error");return Response.redirect(target,302);}
 const safeKey=(key,uid)=>typeof key==="string"&&key.startsWith(uid+"/")&&!key.includes("..");
 async function requireAdmin(request,env){const h=request.headers.get("Authorization")||"";if(!h.startsWith("Bearer "))throw Error("Sign in again to continue.");const jwt=h.slice(7),base=env.SUPABASE_URL.endsWith("/")?env.SUPABASE_URL.slice(0,-1):env.SUPABASE_URL;const u=await fetch(base+"/auth/v1/user",{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:"Bearer "+jwt}});if(!u.ok)throw Error("Your sign-in session is invalid or expired.");const user=await u.json();const a=await fetch(base+"/rest/v1/hub_admins?select=user_id&user_id=eq."+encodeURIComponent(user.id),{headers:{apikey:env.SUPABASE_ANON_KEY,Authorization:"Bearer "+jwt}});if(!a.ok||!(await a.json()).length)throw Error("Access denied: administrator verification failed.");return user;}
@@ -62,6 +120,20 @@ export default {async fetch(request,env){
    return htmlRedirect(true,"Connected");
   }catch(e){return htmlRedirect(false,e.message||"Connection failed");}
  }
+
+ if(url.pathname==="/google/stream"&&request.method==="GET"){
+  const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET);if(!t||!t.uid||!t.fileId)return new Response("Link expired or invalid.",{status:403});
+  try{
+   const file=await googleFileRow(env,t.uid,t.fileId),connection=await getGoogleConnection(env,t.uid,file.provider_connection_id);if(!connection)throw Error("Google account is disconnected.");
+   const access=await googleAccess(env,connection),native=!!file.provider_metadata?.native;
+   const target=native?"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(t.fileId)+"/export?mimeType=application/pdf":"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(t.fileId)+"?alt=media";
+   const headers={Authorization:"Bearer "+access};if(!native&&request.headers.has("Range"))headers.Range=request.headers.get("Range");
+   const upstream=await fetch(target,{headers});if(!upstream.ok)return new Response("Google Drive could not provide this file ("+upstream.status+").",{status:upstream.status});
+   const h=new Headers({"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length,Content-Range,Accept-Ranges","Cache-Control":"private, no-store","Content-Type":native?"application/pdf":(upstream.headers.get("Content-Type")||file.mime_type||"application/octet-stream"),"Content-Disposition":url.searchParams.get("download")==="1"?"attachment":"inline"});
+   for(const key of ["Content-Length","Content-Range","Accept-Ranges"])if(upstream.headers.has(key))h.set(key,upstream.headers.get(key));
+   return new Response(upstream.body,{status:upstream.status,headers:h});
+  }catch(e){return new Response(e.message||"Google Drive file unavailable.",{status:400});}
+ }
  if(url.pathname==="/download"&&request.method==="GET"){
   const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET),key=url.searchParams.get("key")||"";
   if(!t||!safeKey(key,t.uid)||t.key!==key)return new Response("Link expired or invalid.",{status:403});
@@ -85,6 +157,17 @@ export default {async fetch(request,env){
  try{
   const user=await requireAdmin(request,env),uid=user.id;
 
+
+  if(request.method==="POST"&&url.pathname==="/api/providers/google/sync"){
+   const connections=await getGoogleConnection(env,uid);if(!connections.length)throw Error("No Google Drive accounts are connected yet.");
+   const results=[],errors=[];for(const c of connections){try{results.push(await syncGoogleAccount(env,uid,c));}catch(e){errors.push((c.account_email||"Google Drive")+": "+e.message);}}
+   return json({ok:errors.length===0,results,errors,total:results.reduce((n,x)=>n+x.files,0)},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/providers/google/url"){
+   const b=await request.json(),file=await googleFileRow(env,uid,String(b.fileId||""));const native=!!file.provider_metadata?.native;
+   const payload=b64(enc(JSON.stringify({uid,fileId:file.external_file_id,exp:Math.floor(Date.now()/1000)+3600,exportPdf:native}))),token=payload+"."+await sign(payload,env.DOWNLOAD_SECRET);
+   return json({url:url.origin+"/google/stream?token="+encodeURIComponent(token),expiresIn:3600},200,allowed);
+  }
   if(request.method==="POST"&&url.pathname==="/api/providers/google/connect"){
    if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET||!(env.OAUTH_STATE_SECRET||env.DOWNLOAD_SECRET))throw Error("Google OAuth secrets are not configured in Cloudflare yet.");
    const payload=b64(enc(JSON.stringify({provider:"google_drive",uid,exp:Math.floor(Date.now()/1000)+600,nonce:crypto.randomUUID()}))),state=payload+"."+await sign(payload,env.OAUTH_STATE_SECRET||env.DOWNLOAD_SECRET);

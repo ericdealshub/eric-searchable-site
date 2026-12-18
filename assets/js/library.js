@@ -1,6 +1,6 @@
 (() => {
  const $=id=>document.getElementById(id),cfg=window.HUB_CONFIG||{},BUCKET="media-corner-private";
- let db,user,files=[],active=null,currentFolder="",urls=new Map(),urlExpiry=new Map(),pdfDoc=null,pdfPage=1,pdfScale=1;
+ let db,user,files=[],active=null,currentFolder="",urls=new Map(),urlExpiry=new Map(),pdfDoc=null,pdfPage=1,pdfScale=1,epubBook=null,officeViewUrl='';
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const size=n=>{if(!n)return"0 B";const u=["B","KB","MB","GB"];let i=0;while(n>=1024&&i<3){n/=1024;i++;}return n.toFixed(i?1:0)+" "+u[i];};
  function storage(){return{getItem:async k=>localStorage.getItem(k)||sessionStorage.getItem(k),setItem:async(k,v)=>{localStorage.setItem(k,v);sessionStorage.setItem(k,v);},removeItem:async k=>{localStorage.removeItem(k);sessionStorage.removeItem(k);}}}
@@ -72,9 +72,15 @@
  }
  async function showTextOrOffice(url,f){
   const ext=f.name.split(".").pop().toLowerCase(),stage=$("player-stage");
-  if(["txt","md","csv","rtf"].includes(ext)||mime(f).startsWith("text/")){
+  if(["txt","md","rtf"].includes(ext)||mime(f).startsWith("text/")){
    const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this document.");
    const text=await response.text();stage.innerHTML='<div class="document-tools"><span>Reading view</span><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><article id="text-document" class="text-document"></article>';$("#text-document").textContent=text;return;
+  }
+  if(ext==="csv"||["xlsx","xls"].includes(ext)){
+   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",()=>!!window.XLSX);
+   const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this spreadsheet.");
+   const book=window.XLSX.read(await response.arrayBuffer(),{type:"array"}),html=book.SheetNames.map(n=>'<h3>'+esc(n)+'</h3>'+window.XLSX.utils.sheet_to_html(book.Sheets[n])).join("");
+   stage.innerHTML='<div class="document-tools"><span>Spreadsheet reading view</span><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><div class="text-document" id="sheet-document"></div>';$("#sheet-document").innerHTML=html;return;
   }
   if(ext==="docx"){
    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js",()=>!!window.mammoth);
@@ -83,15 +89,23 @@
    stage.innerHTML='<div class="document-tools"><span>Word reading view</span><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><article id="text-document" class="text-document"></article>';
    $("#text-document").innerHTML=result.value;return;
   }
-  if(["xlsx","xls","csv"].includes(ext)){
-   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",()=>!!window.XLSX);
-   const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this spreadsheet.");
-   const book=window.XLSX.read(await response.arrayBuffer(),{type:"array"}),html=book.SheetNames.map(n=>'<h3>'+esc(n)+'</h3>'+window.XLSX.utils.sheet_to_html(book.Sheets[n])).join("");
-   stage.innerHTML='<div class="document-tools"><span>Spreadsheet reading view</span></div><div class="text-document" id="sheet-document"></div>';$("#sheet-document").innerHTML=html;return;
+  if(ext==="epub"){
+   await loadScript("https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js",()=>!!window.ePub);
+   const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this ebook.");
+   const bytes=await response.arrayBuffer();epubBook=window.ePub(bytes);
+   stage.innerHTML='<div class="document-tools"><button data-epub-prev>← Previous</button><span id="epub-location">Opening ebook…</span><button data-epub-next>Next →</button></div><div id="epub-reader" class="epub-reader"></div>';
+   const rendition=epubBook.renderTo("epub-reader",{width:"100%",height:"100%",flow:"paginated",spread:"none"});
+   await rendition.display();window.__hubEpubRendition=rendition;
+   rendition.on("relocated",location=>{const label=$("epub-location");if(label&&location.start)label.textContent=location.start.displayed.page+" / "+location.start.displayed.total;});
+   return;
   }
-  stage.innerHTML='<div class="document-tools"><span>'+esc(f.name)+'</span><a href="'+esc(url)+'" download="'+esc(f.name)+'">Download original</a></div><p class="status">This format cannot currently be rendered by the built-in reader. PDFs, DOCX, TXT, CSV and Excel files can be read inside the app.</p>';
+  if(["doc","ppt","pptx"].includes(ext)){
+   officeViewUrl="https://view.officeapps.live.com/op/embed.aspx?src="+encodeURIComponent(url);
+   stage.innerHTML='<div class="office-consent"><h3>Open in Microsoft Office viewer?</h3><p>To display this file inside Eric’s Web Hub, its temporary, time-limited link will be sent to Microsoft. The original file remains stored in your private library.</p><button type="button" class="primary" data-office-open>Continue to in-app viewer</button><p class="status">Only continue if you are comfortable using Microsoft’s online document viewer.</p></div>';return;
+  }
+  stage.innerHTML='<div class="document-tools"><span>'+esc(f.name)+'</span><a href="'+esc(url)+'" download="'+esc(f.name)+'">Download original</a></div><p class="status">This format is not yet supported by the in-app reader. Supported formats include PDF, DOCX, DOC, PPTX, PPT, EPUB, XLSX, XLS, CSV, TXT and Markdown.</p>';
  }
- async function load(){ $("lib-status").textContent="Loading your private collection…";const r=await db.from("hub_private_files").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;files=r.data||[];urls.clear();urlExpiry.clear();render();$("lib-status").textContent=files.length?"All "+files.length+" uploaded files from R2 and Supabase are listed here. PDF, DOCX, text and Excel documents can be read inside the library.":"No uploaded files found yet.";}
+ async function load(){ $("lib-status").textContent="Loading your private collection…";const r=await db.from("hub_private_files").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;files=r.data||[];urls.clear();urlExpiry.clear();render();$("lib-status").textContent=files.length?"All "+files.length+" uploaded files from R2 and Supabase are listed here. PDF, Word, PowerPoint, EPUB, text and spreadsheet documents can be read inside the library.":"No uploaded files found yet.";}
  async function enter(u){await admin(u);user=u;$("lib-login").hidden=true;$("lib-app").hidden=false;$("lib-signout").hidden=false;$("lib-account-label").textContent="Signed in";await load();}
  $("lib-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$("lib-login-message").textContent="Signing in…";try{const r=await client().auth.signInWithPassword({email:$("lib-email").value.trim(),password:$("lib-password").value});if(r.error)throw r.error;await enter(r.data.user);}catch(err){$("lib-login-message").textContent=err.message||"Sign in failed.";}finally{b.disabled=false;}});
  $("lib-signout").addEventListener("click",async()=>{await db.auth.signOut();user=null;files=[];$("lib-app").hidden=true;$("lib-login").hidden=false;$("lib-signout").hidden=true;$("lib-account-label").textContent="Private library";});
@@ -110,12 +124,15 @@
   if(e.target.matches("[data-zoom]")){const img=$("[data-view-image]");if(img){let z=Number(img.dataset.zoom||1)*(e.target.dataset.zoom==="+"?1.2:1/1.2);z=Math.min(5,Math.max(.25,z));img.dataset.zoom=z;img.style.transform="scale("+z+")";}}
   if(e.target.matches("[data-rotate]")){const img=$("[data-view-image]");if(img){let a=(Number(img.dataset.rotate||0)+90)%360;img.dataset.rotate=a;img.style.rotate=a+"deg";}}
   if(e.target.matches("[data-reset-image]")){const img=$("[data-view-image]");if(img){img.dataset.zoom=1;img.dataset.rotate=0;img.style.transform="scale(1)";img.style.rotate="0deg";}}
+  if(e.target.matches("[data-epub-prev]")&&window.__hubEpubRendition)window.__hubEpubRendition.prev();
+  if(e.target.matches("[data-epub-next]")&&window.__hubEpubRendition)window.__hubEpubRendition.next();
+  if(e.target.matches("[data-office-open]")&&officeViewUrl){$("player-stage").innerHTML='<iframe class="office-frame" title="Microsoft Office document viewer" referrerpolicy="no-referrer" src="'+esc(officeViewUrl)+'" allowfullscreen></iframe>';officeViewUrl="";}
   if(e.target.matches("[data-doc-page]")&&pdfDoc){pdfPage=Math.max(1,Math.min(pdfDoc.numPages,pdfPage+Number(e.target.dataset.docPage)));const target=$('pdf-pages').querySelector('[data-page="'+pdfPage+'"]');if(target)target.scrollIntoView({behavior:"smooth",block:"start"});$("doc-page-label").textContent="Page "+pdfPage+" of "+pdfDoc.numPages;}
   if(e.target.matches("[data-doc-zoom]")&&pdfDoc){pdfScale=Math.max(.7,Math.min(2,pdfScale+(e.target.dataset.docZoom==="+"?.2:-.2)));const page=$("pdf-pages");page.style.zoom=String(pdfScale);}
   if(e.target.matches("[data-doc-text-zoom]")){const doc=$("text-document")||$("sheet-document");if(doc){let z=Number(doc.dataset.zoom||100)+(e.target.dataset.docTextZoom==="+"?10:-10);z=Math.max(70,Math.min(180,z));doc.dataset.zoom=z;doc.style.fontSize=z+"%";}}
  });
  $("player-stage").addEventListener("change",e=>{if(e.target.matches("[data-rate]")){const m=$("player-stage").querySelector("video,audio");if(m)m.playbackRate=Number(e.target.value);}});
- $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});$("player-stage").innerHTML="";pdfDoc=null;$("player-modal").hidden=true;});
+ $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});$("player-stage").innerHTML="";pdfDoc=null;officeViewUrl="";if(epubBook){try{epubBook.destroy();}catch(_){ }epubBook=null;}window.__hubEpubRendition=null;$("player-modal").hidden=true;});
  $("player-modal").addEventListener("click",e=>{if(e.target===$("player-modal"))$("player-close").click();});
  async function init(){try{const c=client(),r=await c.auth.getSession();if(r.data.session)await enter(r.data.session.user);c.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"&&!session){$("lib-app").hidden=true;$("lib-login").hidden=false;$("lib-signout").hidden=true;}});}catch(e){$("lib-login-message").textContent=e.message||"Unable to load library.";}}
  init();

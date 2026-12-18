@@ -41,25 +41,26 @@
   const card = item => {
     const cover = item.cover_url ||
       (item.file_type?.startsWith("image/") ? item.file_url : "");
-
     const image = cover
       ? `<img src="${escapeHTML(cover)}" alt="" loading="lazy">`
       : `<div class="card-placeholder">${fileIcon(item.file_type || "")}</div>`;
-
+    const actions = [
+      item.demo_url ? `<a class="showcase-action primary" href="${escapeHTML(item.demo_url)}" target="_blank" rel="noopener">Live demo ↗</a>` : "",
+      item.source_url ? `<a class="showcase-action" href="${escapeHTML(item.source_url)}" target="_blank" rel="noopener">Source code ↗</a>` : "",
+      item.download_url ? `<a class="showcase-action" href="${escapeHTML(item.download_url)}" target="_blank" rel="noopener">Download ↗</a>` : ""
+    ].filter(Boolean).join("");
     return `
       <article class="content-card">
         <button class="card-open" data-open="${escapeHTML(item.id)}">
           ${image}
           <div class="card-content">
-            <div class="card-meta">
-              <span>${escapeHTML(item.category || item.kind)}</span>
-              <time>${dateText(item.created_at)}</time>
-            </div>
+            <div class="card-meta"><span>${escapeHTML(item.category || item.kind)}</span><time>${dateText(item.created_at)}</time></div>
             <h3>${escapeHTML(item.title)}</h3>
             <p>${escapeHTML(item.summary || "")}</p>
-            <span class="card-more">Explore entry ↗</span>
+            <span class="card-more">View details ↗</span>
           </div>
         </button>
+        ${actions ? `<div class="showcase-actions">${actions}</div>` : ""}
       </article>`;
   };
 

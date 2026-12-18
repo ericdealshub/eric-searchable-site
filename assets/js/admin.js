@@ -13,6 +13,8 @@
   let currentUser = null;
   let entries = [];
   let savedProfilePhotoUrl = null;
+  let contentPhase = 0;
+  let profilePhase = 0;
 
   const esc = s =>
     String(s || "").replace(/[&<>"']/g, c => ({
@@ -86,6 +88,8 @@
 
   function reset() {
     $("contentForm").reset();
+    setContentPhase(0);
+    $("contentEditorPanel").hidden = true;
     $("entryId").value = "";
     $("editorTitle").textContent = "Create new content";
     $("saveBtn").textContent = "Publish content →";
@@ -95,6 +99,29 @@
     $("galleryPreview").hidden = true;
     $("galleryPreview").textContent = "";
     if ($("savedMediaPreview")) { $("savedMediaPreview").hidden = true; $("savedMediaPreview").style.display = "none"; $("savedMediaPreview").innerHTML = ""; }
+  }
+
+  function setContentPhase(index) {
+    contentPhase = Math.max(0, Math.min(2, index));
+    document.querySelectorAll("[data-content-phase]").forEach((el, i) => { el.hidden = i !== contentPhase; });
+  }
+
+  function setProfilePhase(index) {
+    profilePhase = Math.max(0, Math.min(1, index));
+    document.querySelectorAll("[data-profile-phase]").forEach((el, i) => { el.hidden = i !== profilePhase; });
+  }
+
+  function openContentEditor() {
+    $("contentEditorPanel").hidden = false;
+    $("profileEditorPanel").hidden = true;
+    window.scrollTo({ top: $("contentEditorPanel").offsetTop - 12, behavior: "smooth" });
+  }
+
+  function openProfileEditor() {
+    $("profileEditorPanel").hidden = false;
+    $("contentEditorPanel").hidden = true;
+    setProfilePhase(0);
+    window.scrollTo({ top: $("profileEditorPanel").offsetTop - 12, behavior: "smooth" });
   }
 
   async function loadProfileEditor() {
@@ -204,6 +231,8 @@
       $("qualificationFiles").value = "";
 
       toast("Profile updated.");
+      $("profileEditorPanel").hidden = true;
+      setProfilePhase(0);
     } catch (err) {
       console.error("Profile save error:", err);
       msg("profileMessage", err.message || "Could not save profile.", true);
@@ -491,7 +520,8 @@
     ].filter(Boolean).join(" · ");
 
     renderSavedMedia(x);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setContentPhase(0);
+    openContentEditor();
   }
 
   function renderSavedMedia(entry) {
@@ -671,6 +701,20 @@
     }
   });
 
+  $("openProfileEditor").addEventListener("click", openProfileEditor);
+  $("closeProfileEditor").addEventListener("click", () => { $("profileEditorPanel").hidden = true; setProfilePhase(0); });
+  $("openContentEditor").addEventListener("click", () => { reset(); openContentEditor(); });
+  $("contentForm").querySelectorAll("[data-content-next]").forEach(btn => btn.addEventListener("click", () => {
+    if (contentPhase === 0) {
+      const title = $("title"), summary = $("summary");
+      if (!title.reportValidity()) return;
+      if (!summary.reportValidity()) return;
+    }
+    setContentPhase(contentPhase + 1);
+  }));
+  $("contentForm").querySelectorAll("[data-content-back]").forEach(btn => btn.addEventListener("click", () => setContentPhase(contentPhase - 1)));
+  $("profileForm").querySelector("[data-profile-next]").addEventListener("click", () => setProfilePhase(1));
+  $("profileForm").querySelector("[data-profile-back]").addEventListener("click", () => setProfilePhase(0));
   $("contentForm").addEventListener("submit", save);
   $("profileForm").addEventListener("submit", saveProfile);
   $("removeProfilePhotoBtn").addEventListener("click", removeProfilePhoto);

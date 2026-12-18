@@ -18,17 +18,27 @@
   return '<article class="'+(small?"poster-card":"poster-tile")+'" data-play="'+esc(f.id)+'"><div class="poster-art kind-'+esc(kind)+'" '+(kind==="video"||kind==="image"?'data-thumb-id="'+esc(f.id)+'"':"")+'>'+art+'<span class="poster-play">▶</span></div><strong class="poster-title" title="'+esc(name)+'">'+esc(name)+'</strong><span class="poster-sub">'+(kind==="video"?"VIDEO":kind==="audio"?"AUDIO":kind==="image"?"PHOTO":ext)+" · "+size(Number(f.size_bytes))+'</span></article>';
  }
  function empty(msg){return '<div class="empty">'+msg+'</div>';}
+ const expandedSections=new Set();
+ const sectionLimit=3;
+ function renderSection(id,items,renderer,moreId,limit=sectionLimit){
+  const host=$(id),button=$(moreId),expanded=expandedSections.has(id);
+  host.innerHTML=(expanded?items:items.slice(0,limit)).map(renderer).join("")||empty("Nothing here yet.");
+  if(button){button.hidden=items.length<=limit;button.textContent=expanded?"Show less":"Show all "+items.length;button.dataset.section=id;}
+  queueThumbnails(host);
+ }
  function render(){
   const videos=files.filter(f=>mime(f).startsWith("video/")),audio=files.filter(f=>mime(f).startsWith("audio/")),images=files.filter(f=>mime(f).startsWith("image/")),documents=files.filter(isDocument);
   $("lib-count").textContent=files.length+" titles";
-  $("recent-row").innerHTML=files.slice(0,12).map(f=>card(f,true)).join("")||empty("Your uploaded media will appear here. Open Media Corner to add your first files.");
-  $("movie-grid").innerHTML=videos.map(f=>card(f)).join("")||empty("No videos yet. Upload movies or videos in Media Corner.");
-  $("music-list").innerHTML=audio.map((f,i)=>'<div class="track" data-play="'+esc(f.id)+'"><span class="track-icon">♫</span><span><strong class="track-title">'+esc(f.name)+'</strong><small class="track-sub">Track '+String(i+1).padStart(2,"0")+' · '+size(Number(f.size_bytes))+'</small></span><span class="track-time">▶</span></div>').join("")||empty("No music yet. Upload audio files in Media Corner.");
-  $("document-grid").innerHTML=documents.map(f=>card(f)).join("")||empty("No documents yet. Upload PDFs, notes or documents in Media Corner.");
-  $("photo-grid").innerHTML=images.map(f=>card(f)).join("")||empty("No photos yet. Upload images in Media Corner.");
+  renderSection("recent-row",files,f=>card(f,true),"recent-more",6);
+  renderSection("movie-grid",videos,f=>card(f),"movie-more");
+  const music=$("music-list"),musicExpanded=expandedSections.has("music-list");
+  music.innerHTML=(musicExpanded?audio:audio.slice(0,sectionLimit)).map((f,i)=>'<div class="track" data-play="'+esc(f.id)+'"><span class="track-icon">♫</span><span class="track-main"><strong class="track-title" title="'+esc(f.name)+'">'+esc(f.name)+'</strong><small class="track-sub">Track '+String(i+1).padStart(2,"0")+' · '+size(Number(f.size_bytes))+'</small></span><span class="track-time">▶</span></div>').join("")||empty("No music yet. Upload audio files in Media Corner.");
+  const musicMore=$("music-more");musicMore.hidden=audio.length<=sectionLimit;musicMore.textContent=musicExpanded?"Show less":"Show all "+audio.length;musicMore.dataset.section="music-list";
+  renderSection("document-grid",documents,f=>card(f),"document-more");
+  renderSection("photo-grid",images,f=>card(f),"photo-more");
   renderAll();
   const featured=videos[0]||audio[0]||images[0];
-  if(featured){$("hero-title").innerHTML=esc(featured.name.replace(/\.[^.]+$/,""));$("hero-description").textContent="From your private collection · "+(mime(featured).startsWith("video/")?"Movie or video":mime(featured).startsWith("audio/")?"Music and audio":"Photo");$("hero-play").disabled=false;$("hero-play").dataset.play=featured.id;$("hero-visual").innerHTML='<div class="hero-orb">▶</div>';}
+  if(featured){$("hero-title").textContent=featured.name.replace(/\.[^.]+$/,"");$("hero-description").textContent="From your private collection · "+(mime(featured).startsWith("video/")?"Movie or video":mime(featured).startsWith("audio/")?"Music and audio":"Photo");$("hero-play").disabled=false;$("hero-play").dataset.play=featured.id;$("hero-visual").innerHTML='<div class="hero-orb">▶</div>';}
   else{$("hero-title").innerHTML="Your library<br><em>is ready.</em>";$("hero-description").textContent="Upload movies and music in Media Corner. They will appear here automatically.";$("hero-play").disabled=true;$("hero-visual").innerHTML='<div class="hero-orb">▶</div>';}
  }
  function renderAll(){
@@ -41,8 +51,37 @@
   $("library-breadcrumbs").innerHTML='<button type="button" data-library-home>⌂ Home</button>'+(currentFolder?currentFolder.split("/").map((part,i,arr)=>' <span>›</span> <button type="button" data-library-crumb="'+esc(arr.slice(0,i+1).join("/"))+'">'+esc(part)+'</button>').join(""):"");
   const folderMarkup=dirs.map(p=>'<button type="button" class="library-folder" data-library-folder="'+esc(p)+'"><span>📁</span><span><strong>'+esc(p.split("/").pop())+'</strong><small>Open folder</small></span><span>›</span></button>').join("");
   const direct=eligible.filter(f=>!currentFolder?(f.folder_path||"")==="":(f.folder_path||"")===currentFolder);
-  $("all-grid").innerHTML=folderMarkup+direct.map(f=>card(f)).join("")||empty("No matching media found.");
-}
+  const expanded=expandedSections.has("all-grid"),limit=24;
+  $("all-grid").innerHTML=folderMarkup+(expanded?direct:direct.slice(0,limit)).map(f=>card(f)).join("");
+  const more=$("all-more");more.hidden=dirs.length+direct.length<=limit;more.textContent=expanded?"Show less":"Load more ("+(dirs.length+direct.length)+")";more.dataset.section="all-grid";
+  queueThumbnails($("all-grid"));
+ }
+ function queueThumbnails(host){
+  if(!host)return;
+  const targets=[...host.querySelectorAll("[data-thumb-id]")];
+  const load=async el=>{
+   if(el.dataset.thumbLoaded||el.dataset.thumbLoading)return;
+   el.dataset.thumbLoading="yes";
+   const f=files.find(item=>String(item.id)===el.dataset.thumbId);
+   if(!f)return;
+   try{
+    const url=await mediaUrl(f);
+    if(mime(f).startsWith("image/")){
+     const img=new Image();img.onload=()=>{if(el.isConnected){el.querySelectorAll(".art-icon,.art-label").forEach(n=>n.remove());img.alt="";img.className="generated-thumb";el.prepend(img);el.dataset.thumbLoaded="yes";}};img.src=url;
+    }else{
+     const v=document.createElement("video");v.crossOrigin="anonymous";v.muted=true;v.preload="auto";v.playsInline=true;v.src=url;
+     const capture=()=>{try{const canvas=document.createElement("canvas");canvas.width=v.videoWidth||320;canvas.height=v.videoHeight||180;canvas.getContext("2d").drawImage(v,0,0,canvas.width,canvas.height);const img=new Image();img.className="generated-thumb";img.alt="Video preview";img.src=canvas.toDataURL("image/jpeg",.72);if(el.isConnected){el.querySelectorAll(".art-icon,.art-label").forEach(n=>n.remove());el.prepend(img);el.dataset.thumbLoaded="yes";}}catch(_){el.dataset.thumbLoaded="fallback";}finally{v.removeAttribute("src");v.load();}};
+     v.addEventListener("loadeddata",()=>{try{if(v.duration>1)v.currentTime=Math.min(1,v.duration/4);else capture();}catch(_){capture();}},{once:true});
+     v.addEventListener("seeked",capture,{once:true});v.addEventListener("error",()=>{el.dataset.thumbLoaded="fallback";},{once:true});
+    }
+   }catch(_){el.dataset.thumbLoaded="fallback";}
+   finally{el.dataset.thumbLoading="";}
+  };
+  if("IntersectionObserver"in window){
+   const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){observer.unobserve(entry.target);load(entry.target);}}),{rootMargin:"180px"});
+   targets.forEach(el=>observer.observe(el));
+  }else targets.slice(0,6).forEach(load);
+ }
  async function play(f){
   try{
    active=f;$("player-title").textContent=f.name;$("player-detail").textContent=mime(f)+" · "+size(Number(f.size_bytes));

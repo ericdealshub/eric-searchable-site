@@ -142,3 +142,7 @@ html,body{width:100%;overflow-x:clip}
 
 /* Clickable PDF pages and immersive single-page fullscreen mode */
 .pdf-pages canvas[data-page]{cursor:zoom-in;touch-action:pan-y}.pdf-pages canvas[data-page]:focus-visible{outline:3px solid #e8c879;outline-offset:3px}.pdf-pages canvas[data-page]:fullscreen{width:100vw!important;height:100vh!important;max-width:100vw!important;max-height:100vh!important;object-fit:contain;background:#080b12!important;margin:0!important;box-shadow:none;cursor:zoom-out}.pdf-pages canvas[data-page]::-webkit-full-screen{width:100vw!important;height:100vh!important;object-fit:contain;background:#080b12!important;margin:0!important}
+
+
+/* PDF zoom interaction feedback and stable page navigation */
+.document-tools button:disabled{opacity:.45;cursor:wait}.pdf-pages canvas[data-page]{scroll-margin-top:8px}.pdf-pages{scroll-behavior:smooth}

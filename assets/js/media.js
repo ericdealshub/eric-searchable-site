@@ -92,7 +92,29 @@
   }
   async function openFile(f,download){
     if(!download){const preview=$("mc-player");preview.hidden=false;preview.innerHTML="<p class='mc-empty'>Preparing secure preview for "+esc(f.name)+"…</p>";preview.scrollIntoView({behavior:"smooth",block:"center"});}
-    let url=await getUrl(f);
+    let url;
+    try{
+      url=await getUrl(f);
+      if(!download&&f.storage_provider==="google_drive"){
+        const probe=await fetch(url,{headers:{Range:"bytes=0-0"},cache:"no-store"});
+        if(!probe.ok){
+          const detail=(await probe.text().catch(()=>"")).trim().slice(0,700)||("HTTP "+probe.status);
+          const p=$("mc-player");
+          p.innerHTML="<div class='mc-preview-head'><strong>"+esc(f.name)+"</strong><button type='button' class='mc-secondary mc-preview-close' data-close-preview>Close preview ×</button></div><p class='mc-preview-warning'>Google Drive file request failed: "+esc(detail)+"</p>";
+          p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"center"});
+          say("Google Drive file request failed: "+detail,true);
+          return;
+        }
+        if(probe.body)await probe.body.cancel().catch(()=>{});
+      }
+    }catch(error){
+      if(!download&&f.storage_provider==="google_drive"){
+        const p=$("mc-player");
+        p.innerHTML="<div class='mc-preview-head'><strong>"+esc(f.name)+"</strong><button type='button' class='mc-secondary mc-preview-close' data-close-preview>Close preview ×</button></div><p class='mc-preview-warning'>Could not prepare Google Drive file: "+esc(error.message||"Unknown error")+"</p>";
+        p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"center"});
+      }
+      throw error;
+    }
     if(download){url+="&download=1";const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Starting download…</div><progress max='100' value='0'></progress>";$("mc-downloads").hidden=false;$("mc-downloads").appendChild(row);try{await downloadWithProgress(url,f.name,row);row.dataset.active="false";}catch(e){row.dataset.active="false";row.querySelector(".mc-upload-state").textContent="Download failed: "+e.message;throw e;}return;}
     const p=$("mc-player"),m=mimeOf(f),head="<div class='mc-preview-head'><strong>"+esc(f.name)+"</strong><button type='button' class='mc-secondary mc-preview-close' data-close-preview>Close preview ×</button></div>";
     const explainStreamError=async(note,media)=>{note.textContent="Checking Google Drive account and file access…";note.classList.add("mc-preview-warning");try{const d=await api("/api/providers/google/diagnose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recordId:f.id})});const detail=[d.stage||"Google check",d.status?"HTTP "+d.status:"",d.message||"",d.googleMime?"Google type: "+d.googleMime:"",d.contentType?"Returned type: "+d.contentType:""].filter(Boolean).join(" — ");note.textContent=detail;const status=$("mc-status");if(status)status.textContent=detail;}catch(error){const detail="Google Drive diagnostic could not complete: "+(error.message||"unknown error");note.textContent=detail;$("mc-status").textContent=detail;}};

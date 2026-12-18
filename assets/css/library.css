@@ -274,3 +274,6 @@ html,body{width:100%;overflow-x:clip}
 }
 
 .video-viewport[style*="aspect-ratio"]{width:100%;margin:auto}
+
+/* Always show complete media filenames */
+.poster-title,#recent-row .poster-title,.music-list.is-grid .track-title{display:block;white-space:normal;overflow:visible;text-overflow:clip;-webkit-line-clamp:unset;-webkit-box-orient:initial;min-height:0;overflow-wrap:anywhere;word-break:break-word}

@@ -1,6 +1,6 @@
 (() => {
  const $=id=>document.getElementById(id),cfg=window.HUB_CONFIG||{},BUCKET="media-corner-private";
- let db,user,files=[],active=null,currentFolder="",urls=new Map(),urlExpiry=new Map(),pdfDoc=null,pdfPage=1,pdfScale=1,epubBook=null,officeViewUrl='';
+ let db,user,files=[],active=null,currentFolder="",urls=new Map(),urlExpiry=new Map(),pdfDoc=null,pdfPage=1,pdfScale=1,pdfRendering=false,epubBook=null,officeViewUrl='';
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const size=n=>{if(!n)return"0 B";const u=["B","KB","MB","GB"];let i=0;while(n>=1024&&i<3){n/=1024;i++;}return n.toFixed(i?1:0)+" "+u[i];};
  function storage(){return{getItem:async k=>localStorage.getItem(k)||sessionStorage.getItem(k),setItem:async(k,v)=>{localStorage.setItem(k,v);sessionStorage.setItem(k,v);},removeItem:async k=>{localStorage.removeItem(k);sessionStorage.removeItem(k);}}}
@@ -69,7 +69,7 @@
    await page.render({canvasContext:ctx,viewport, transform:outputScale===1?null:[outputScale,0,0,outputScale,0,0]}).promise;
    fragment.appendChild(canvas);
   }
-  host.replaceChildren(fragment);host.scrollTop=previous;
+  host.replaceChildren(fragment);const anchor=host.querySelector('canvas[data-page="'+pdfPage+'"]');if(anchor)anchor.scrollIntoView({block:"start"});else host.scrollTop=previous;
   $("doc-page-label").textContent="Page "+pdfPage+" of "+pdfDoc.numPages;
  }
  async function showPdf(url,name){
@@ -80,7 +80,7 @@
   const bytes=await response.arrayBuffer();pdfDoc=await lib.getDocument({data:bytes}).promise;pdfPage=1;
   const first=await pdfDoc.getPage(1),base=first.getViewport({scale:1}),host=$("pdf-pages");
   const fit=Math.max(.5,Math.min(1.5,(host.clientWidth-20)/base.width));
-  pdfScale=fit;await renderPdfPages();
+  pdfScale=fit;pdfRendering=true;try{await renderPdfPages();}finally{pdfRendering=false;}host.addEventListener("scroll",()=>{const canvases=[...host.querySelectorAll("canvas[data-page]")],top=host.getBoundingClientRect().top+8;let closest=null,distance=Infinity;canvases.forEach(canvas=>{const d=Math.abs(canvas.getBoundingClientRect().top-top);if(d<distance){distance=d;closest=canvas;}});if(closest){pdfPage=Number(closest.dataset.page)||1;$("doc-page-label").textContent="Page "+pdfPage+" of "+pdfDoc.numPages;}},{passive:true});
  }
  async function showTextOrOffice(url,f){
   const ext=f.name.split(".").pop().toLowerCase(),stage=$("player-stage");
@@ -143,11 +143,11 @@
   if(e.target.matches("[data-epub-next]")&&window.__hubEpubRendition)window.__hubEpubRendition.next();
   if(e.target.matches("[data-office-open]")&&officeViewUrl){$("player-stage").innerHTML='<iframe class="office-frame" title="Microsoft Office document viewer" referrerpolicy="no-referrer" src="'+esc(officeViewUrl)+'" allowfullscreen></iframe>';officeViewUrl="";}
   if(e.target.matches("[data-doc-page]")&&pdfDoc){pdfPage=Math.max(1,Math.min(pdfDoc.numPages,pdfPage+Number(e.target.dataset.docPage)));const target=$('pdf-pages').querySelector('[data-page="'+pdfPage+'"]');if(target)target.scrollIntoView({behavior:"smooth",block:"start"});$("doc-page-label").textContent="Page "+pdfPage+" of "+pdfDoc.numPages;}
-  if(e.target.matches("[data-doc-zoom]")&&pdfDoc){pdfScale=Math.max(.5,Math.min(3,pdfScale+(e.target.dataset.docZoom==="+"?.2:-.2)));const button=e.target;button.disabled=true;renderPdfPages().catch(err=>{$("pdf-pages").innerHTML='<p class="status">'+esc(err.message||"Could not render this zoom level.")+'</p>';}).finally(()=>{button.disabled=false;});}
+  if(e.target.matches("[data-doc-zoom]")&&pdfDoc&&!pdfRendering){const buttons=$("player-stage").querySelectorAll("[data-doc-zoom]");const next=Math.max(.5,Math.min(3,Math.round((pdfScale+(e.target.dataset.docZoom==="+"?.2:-.2))*100)/100));if(next!==pdfScale){pdfScale=next;pdfRendering=true;buttons.forEach(button=>button.disabled=true);renderPdfPages().catch(err=>{$("pdf-pages").innerHTML='<p class="status">'+esc(err.message||"Could not render this zoom level. Try a lower zoom level.")+'</p>';}).finally(()=>{pdfRendering=false;buttons.forEach(button=>button.disabled=false);});}}
   if(e.target.matches("[data-doc-text-zoom]")){const doc=$("text-document")||$("sheet-document");if(doc){let z=Number(doc.dataset.zoom||100)+(e.target.dataset.docTextZoom==="+"?10:-10);z=Math.max(70,Math.min(180,z));doc.dataset.zoom=z;doc.style.fontSize=z+"%";}}
  });
  $("player-stage").addEventListener("change",e=>{if(e.target.matches("[data-rate]")){const m=$("player-stage").querySelector("video,audio");if(m)m.playbackRate=Number(e.target.value);}});
- $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});$("player-stage").innerHTML="";pdfDoc=null;officeViewUrl="";if(epubBook){try{epubBook.destroy();}catch(_){ }epubBook=null;}window.__hubEpubRendition=null;$("player-modal").hidden=true;});
+ $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});$("player-stage").innerHTML="";pdfDoc=null;pdfRendering=false;pdfPage=1;pdfScale=1;officeViewUrl="";if(epubBook){try{epubBook.destroy();}catch(_){ }epubBook=null;}window.__hubEpubRendition=null;$("player-modal").hidden=true;});
  $("player-modal").addEventListener("click",e=>{if(e.target===$("player-modal"))$("player-close").click();});
  async function init(){try{const c=client(),r=await c.auth.getSession();if(r.data.session)await enter(r.data.session.user);c.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"&&!session){$("lib-app").hidden=true;$("lib-login").hidden=false;$("lib-signout").hidden=true;}});}catch(e){$("lib-login-message").textContent=e.message||"Unable to load library.";}}
  init();

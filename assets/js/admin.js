@@ -93,7 +93,7 @@
     $("filePreview").textContent = "";
     $("galleryPreview").hidden = true;
     $("galleryPreview").textContent = "";
-    if ($("savedMediaPreview")) { $("savedMediaPreview").hidden = true; $("savedMediaPreview").innerHTML = ""; }
+    if ($("savedMediaPreview")) { $("savedMediaPreview").hidden = true; $("savedMediaPreview").style.display = "none"; $("savedMediaPreview").innerHTML = ""; }
   }
 
   async function loadProfileEditor() {
@@ -448,8 +448,11 @@
             : `<span>Attached file: ${esc(entry.file_name || "Open file")} ↗</span>`;
       blocks.push(`<div class="saved-media-item"><b>Attached media</b><div class="saved-media-open" ${type.startsWith("image/") ? `data-media-url="${esc(entry.file_url)}" data-media-type="image"` : ""}>${preview}</div></div>`);
     }
-    wrap.innerHTML = blocks.join("");
+    wrap.innerHTML = blocks.length
+      ? '<h3 class="saved-media-heading">Previously uploaded photos & screenshots</h3>' + blocks.join("")
+      : "";
     wrap.hidden = !blocks.length;
+    wrap.style.display = blocks.length ? "grid" : "none";
   }
 
   function openAdminMedia(url, type) {

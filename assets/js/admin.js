@@ -12,6 +12,7 @@
   let db = null;
   let currentUser = null;
   let entries = [];
+  let savedProfilePhotoUrl = null;
 
   const esc = s =>
     String(s || "").replace(/[&<>"']/g, c => ({
@@ -114,6 +115,7 @@
 
     if (!data) return;
 
+    savedProfilePhotoUrl = data.profile_photo_url || null;
     $("profileDisplayName").value = data.display_name || "";
     $("profileBiography").value = data.bio || "";
     $("profileQualifications").value =
@@ -184,6 +186,7 @@
 
       if (error) throw error;
 
+      savedProfilePhotoUrl = profilePhotoUrl;
       msg("profileMessage", "Profile and qualifications saved successfully.");
 
       $("profilePhotoPreview").hidden = !profilePhotoUrl;
@@ -677,15 +680,24 @@
 
     const preview = $("profilePhotoPreview");
     preview.hidden = false;
+    $("clearSelectedProfilePhotoBtn").hidden = false;
 
     const reader = new FileReader();
-
     reader.onload = () => {
       preview.innerHTML =
-        `<img src="${reader.result}" alt="Selected profile photo"><span>Selected: ${esc(f.name)}</span>`;
+        `<img src="${reader.result}" alt="Selected profile photo"><span>New photo selected: ${esc(f.name)} — save profile to publish it.</span>`;
     };
-
     reader.readAsDataURL(f);
+  });
+
+  $("clearSelectedProfilePhotoBtn").addEventListener("click", () => {
+    $("profilePhotoFile").value = "";
+    $("clearSelectedProfilePhotoBtn").hidden = true;
+    const preview = $("profilePhotoPreview");
+    preview.hidden = !savedProfilePhotoUrl;
+    preview.innerHTML = savedProfilePhotoUrl
+      ? `<img src="${esc(savedProfilePhotoUrl)}" alt="Current profile photo"><span>Current profile photo</span>`
+      : "";
   });
 
   $("qualificationFiles").addEventListener("change", () => {

@@ -80,7 +80,7 @@
     $("filePreview").hidden = true;
     $("filePreview").textContent = "";
     $("galleryPreview").hidden = true;
-    $("galleryPreview").textContent = "";
+    $("galleryPreview").textContent = "";\n    if ($("savedMediaPreview")) { $("savedMediaPreview").hidden = true; $("savedMediaPreview").innerHTML = ""; }
   }
 
   async function loadProfileEditor() {
@@ -406,12 +406,47 @@
 
     $("filePreview").hidden = false;
     $("filePreview").textContent = [
-      x.file_name ? "Attached: " + x.file_name : "No attached file",
-      x.cover_url ? "Cover image attached" : "",
-      (x.gallery_urls || []).length ? `${x.gallery_urls.length} gallery image(s)` : ""
+      x.file_name ? "Attached: " + x.file_name : "No attached file"
     ].filter(Boolean).join(" · ");
 
+    renderSavedMedia(x);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function renderSavedMedia(entry) {
+    const wrap = $("savedMediaPreview");
+    if (!wrap) return;
+    const gallery = Array.isArray(entry.gallery_urls) ? entry.gallery_urls : [];
+    const blocks = [];
+    if (entry.cover_url) {
+      blocks.push(`<div class="saved-media-item"><b>Cover image</b><button type="button" class="saved-media-open" data-media-url="${esc(entry.cover_url)}" data-media-type="image"><img src="${esc(entry.cover_url)}" alt="Saved cover image"><span>Tap to view full screen ↗</span></button></div>`);
+    }
+    if (gallery.length) {
+      blocks.push(`<div class="saved-media-group"><b>Gallery screenshots (${gallery.length})</b><div class="saved-media-grid">${gallery.map((url,i)=>`<button type="button" class="saved-media-open" data-media-url="${esc(url)}" data-media-type="image" aria-label="View screenshot ${i+1}"><img src="${esc(url)}" alt="Saved screenshot ${i+1}"><span>View ↗</span></button>`).join("")}</div></div>`);
+    }
+    if (entry.file_url) {
+      const type = entry.file_type || "";
+      const preview = type.startsWith("image/")
+        ? `<img src="${esc(entry.file_url)}" alt="Attached media">`
+        : type.startsWith("video/")
+          ? `<video src="${esc(entry.file_url)}" controls playsinline></video>`
+          : type.startsWith("audio/")
+            ? `<audio src="${esc(entry.file_url)}" controls></audio>`
+            : `<span>Attached file: ${esc(entry.file_name || "Open file")} ↗</span>`;
+      blocks.push(`<div class="saved-media-item"><b>Attached media</b><div class="saved-media-open" ${type.startsWith("image/") ? `data-media-url="${esc(entry.file_url)}" data-media-type="image"` : ""}>${preview}</div></div>`);
+    }
+    wrap.innerHTML = blocks.join("");
+    wrap.hidden = !blocks.length;
+  }
+
+  function openAdminMedia(url, type) {
+    const dialog = $("adminMediaDialog");
+    const content = $("adminMediaViewerContent");
+    if (!dialog || !content || !url) return;
+    content.innerHTML = type === "video"
+      ? `<video src="${esc(url)}" controls autoplay playsinline></video>`
+      : `<img src="${esc(url)}" alt="Full-size uploaded media">`;
+    if (!dialog.open) dialog.showModal();
   }
 
   async function remove(id) {
@@ -538,6 +573,19 @@
     $("filePreview").hidden = false;
     $("filePreview").textContent =
       `Selected: ${f.name} · ${(f.size / 1024 / 1024).toFixed(2)} MB`;
+  });
+
+  $("savedMediaPreview").addEventListener("click", e => {
+    const target = e.target.closest("[data-media-url]");
+    if (target) openAdminMedia(target.dataset.mediaUrl, target.dataset.mediaType || "image");
+  });
+
+  $("adminMediaClose").addEventListener("click", () => $("adminMediaDialog").close());
+  $("adminMediaDialog").addEventListener("click", e => {
+    if (e.target === $("adminMediaDialog")) $("adminMediaDialog").close();
+  });
+  $("adminMediaDialog").addEventListener("close", () => {
+    $("adminMediaViewerContent").innerHTML = "";
   });
 
   $("entriesList").addEventListener("click", e => {

@@ -115,3 +115,17 @@ html,body{width:100%;overflow-x:clip}
  .media-tools button,.audio-player-tools button,.image-view-tools button,.document-tools button,.document-tools a{padding:6px 7px;font-size:10px}
  .player-stage{padding:8px 0}
 }
+
+
+/* Folder navigation in Online Library */
+.library-breadcrumbs{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:0 0 14px;padding:9px 11px;background:#111a28;border:1px solid #273143;border-radius:9px;min-height:42px}
+.library-breadcrumbs button{border:0;background:transparent;color:#e8c879;font:600 12px 'DM Sans',sans-serif;padding:4px;cursor:pointer}
+.library-breadcrumbs button:first-child{color:#fff;background:#263246;border-radius:6px;padding:6px 10px}
+.library-breadcrumbs span{color:#758197}
+.library-folder{display:flex;align-items:center;gap:10px;text-align:left;min-width:0;padding:10px;border:1px solid #273143;border-radius:9px;background:#111a28;color:#fff;cursor:pointer}
+.library-folder>span:first-child{font-size:24px}
+.library-folder>span:nth-child(2){display:flex;flex-direction:column;min-width:0;flex:1}
+.library-folder strong{font-size:12px;overflow-wrap:anywhere}
+.library-folder small{font-size:10px;color:#8d9aae}
+.library-folder>span:last-child{color:#d7b46a;font-size:20px}
+.library-folder:hover{background:#1a2638;border-color:#53627a}

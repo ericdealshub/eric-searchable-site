@@ -893,3 +893,8 @@ button,a,input,select,textarea{touch-action:manipulation}
     max-height:82px !important;
   }
 }
+
+
+/* PROFILE PHOTO REMOVAL CONTROL */
+.profile-photo-remove{justify-self:start;margin-top:-5px;background:#fff0f0!important;border:1px solid #dc5656!important;color:#a52222!important;}
+.profile-photo-remove[hidden]{display:none!important}

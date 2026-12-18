@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="assets/css/style.css?v=20261218-5">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="assets/js/config.js"></script>
-  <script defer src="assets/js/app.js?v=20261218-4"></script>
+  <script defer src="assets/js/app.js?v=20261218-5"></script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Eric Hub"><script>
 (function(){
  const scope="/eric-searchable-site/";
@@ -273,6 +273,10 @@
     <p>ERIC KAKOOZA</p>
   </dialog>
 
+  <dialog id="mediaViewerDialog" class="media-viewer-dialog" aria-label="Full-screen project image">
+    <button type="button" id="mediaViewerClose" class="media-viewer-close" aria-label="Close image">×</button>
+    <img id="mediaViewerImage" src="" alt="Full-size project image">
+  </dialog>
   <div id="toast" class="toast" role="status"></div>
 </body>
 </html>

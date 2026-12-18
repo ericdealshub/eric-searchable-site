@@ -1,0 +1,19 @@
+{
+  "name": "Eric's Web Hub",
+  "short_name": "Eric's Hub",
+  "description": "Projects, resources, articles and private media tools.",
+  "start_url": "/eric-searchable-site/",
+  "scope": "/eric-searchable-site/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#101828",
+  "theme_color": "#101828",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

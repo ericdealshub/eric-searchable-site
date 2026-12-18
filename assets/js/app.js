@@ -81,7 +81,8 @@
   function render() {
     const projects = entries.filter(x => x.kind === "project");
     const articles = entries.filter(x => x.kind === "article");
-    const resources = entries.filter(x => x.kind === "resource" || x.kind === "template");
+    const templates = entries.filter(x => x.kind === "template");
+    const resources = entries.filter(x => x.kind === "resource");
 
     $("projectGrid").innerHTML = projects.length
       ? projects.slice(0, 3).map(card).join("")
@@ -91,14 +92,18 @@
       ? articles.slice(0, 3).map(card).join("")
       : '<div class="empty-state">No articles published yet.</div>';
 
+    $("templateGrid").innerHTML = templates.length
+      ? templates.slice(0, 6).map(card).join("")
+      : '<div class="empty-state">No templates published yet.</div>';
+
     $("resourceList").innerHTML = resources.length
-      ? resources.slice(0, 5).map(resourceRow).join("")
+      ? resources.slice(0, 8).map(resourceRow).join("")
       : '<div class="empty-state">No resources published yet.</div>';
 
     const q = ($("searchInput")?.value || "").toLowerCase();
 
     const filtered = entries.filter(x =>
-      (activeFilter === "all" || x.kind === activeFilter || (activeFilter === "resource" && x.kind === "template")) &&
+      (activeFilter === "all" || x.kind === activeFilter) &&
       [
         x.title, x.summary, x.body, x.category,
         (x.tags || []).join(" ")

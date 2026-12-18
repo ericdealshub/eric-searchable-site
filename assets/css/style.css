@@ -898,3 +898,10 @@ button,a,input,select,textarea{touch-action:manipulation}
 /* PROFILE PHOTO REMOVAL CONTROL */
 .profile-photo-remove{justify-self:start;margin-top:-5px;background:#fff0f0!important;border:1px solid #dc5656!important;color:#a52222!important;}
 .profile-photo-remove[hidden]{display:none!important}
+
+
+/* ADMIN PROFILE PHOTO ACTIONS */
+.profile-photo-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0 14px}
+.profile-photo-controls button{min-height:38px;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700}
+.profile-photo-clear{background:#f2f4f7!important;border:1px solid #d0d5dd!important;color:#344054!important}
+.profile-photo-remove[hidden],.profile-photo-clear[hidden]{display:none!important}

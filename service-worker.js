@@ -1,4 +1,4 @@
-const CACHE_NAME="erics-web-hub-shell-v2";
+const CACHE_NAME="erics-web-hub-shell-v3";
 const SCOPE="/eric-searchable-site/";
 const SHELL=[SCOPE,SCOPE+"index.html",SCOPE+"library.html",SCOPE+"media.html",SCOPE+"manifest.webmanifest",SCOPE+"favicon.svg",SCOPE+"assets/css/style.css",SCOPE+"assets/css/library.css",SCOPE+"assets/css/media.css",SCOPE+"assets/js/app.js",SCOPE+"assets/js/library.js",SCOPE+"assets/js/media.js",SCOPE+"assets/js/config.js"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting())));

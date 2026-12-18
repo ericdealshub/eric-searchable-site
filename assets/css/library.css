@@ -288,7 +288,7 @@ html,body{width:100%;overflow-x:clip}
 .compact-media-grid .poster-tile{min-width:0;padding:5px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:#101722;overflow:hidden}
 .compact-media-grid .poster-art{width:100%;aspect-ratio:1.22/1;border-radius:7px;background:#172033;overflow:hidden}
 .compact-media-grid .poster-art img{width:100%;height:100%;object-fit:cover;display:block}
-.compact-media-grid .poster-title{display:block;margin-top:6px;font-size:10px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-word;max-height:2.7em;overflow:hidden}
+.compact-media-grid .poster-title{display:block;margin-top:6px;font-size:10px;line-height:1.3;white-space:normal;overflow-wrap:anywhere;word-break:break-word;max-height:none;overflow:visible}
 .compact-media-grid .poster-sub{display:block;margin-top:3px;font-size:8px;line-height:1.3;overflow-wrap:anywhere}
 .compact-media-grid.is-list{display:flex;flex-direction:column;gap:5px}
 .compact-media-grid.is-list .poster-tile{display:grid;grid-template-columns:76px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:10px;padding:6px}
@@ -301,7 +301,7 @@ html,body{width:100%;overflow-x:clip}
  .compact-media-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
  .compact-media-grid .poster-tile{padding:4px;border-radius:7px}
  .compact-media-grid .poster-art{aspect-ratio:1/1}
- .compact-media-grid .poster-title{font-size:9px;line-height:1.25;max-height:2.5em}
+ .compact-media-grid .poster-title{font-size:9px;line-height:1.25;max-height:none;overflow:visible}
  .compact-media-grid .poster-sub{font-size:7px}
  .compact-media-grid.is-list .poster-tile{grid-template-columns:66px minmax(0,1fr);padding:6px}
  .compact-media-grid.is-list .poster-art{width:66px;height:56px}

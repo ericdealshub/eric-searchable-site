@@ -545,3 +545,29 @@ button,a,input,select,textarea{touch-action:manipulation}
 .dialog-actions{padding:8px 0 15px}
 .resource-row .download-link{white-space:nowrap}
 @media(max-width:600px){.showcase-actions{padding:0 11px 12px}.showcase-action{font-size:10px;padding:8px 9px}.showcase-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Compact file/resource presentation across the Web Hub */
+.resource-list{display:grid;gap:7px}
+.resource-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 11px;border-radius:11px}
+.resource-icon{width:34px;height:34px;display:grid;place-items:center;font-size:16px}
+.resource-info{min-width:0}
+.resource-info b{display:block;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.resource-info small{display:block;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+.resource-row .download-link{font-size:10px;padding:7px 9px;white-space:nowrap}
+.content-grid{gap:13px}
+.content-card{min-width:0}
+.content-card .card-content{padding:13px}
+.content-card .card-content h3{font-size:16px;line-height:1.3}
+.content-card .card-content p{font-size:12px;line-height:1.5}
+@media(max-width:560px){
+ .resource-row{grid-template-columns:32px minmax(0,1fr);gap:8px;padding:8px}
+ .resource-icon{width:30px;height:30px}
+ .resource-row .download-link{grid-column:2;margin:0;justify-self:start}
+ .resource-info b{font-size:11px}
+ .resource-info small{font-size:9px}
+ .content-grid{gap:9px}
+ .content-card .card-content{padding:10px}
+ .content-card .card-content h3{font-size:14px}
+ .content-card .card-content p{font-size:11px}
+}

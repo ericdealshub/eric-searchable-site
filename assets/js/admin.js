@@ -90,6 +90,8 @@
     $("contentForm").reset();
     setContentPhase(0);
     $("contentEditorPanel").hidden = true;
+    $("dashboard").classList.remove("form-focus");
+    delete $("dashboard").dataset.formMode;
     $("entryId").value = "";
     $("editorTitle").textContent = "Create new content";
     $("saveBtn").textContent = "Publish content →";
@@ -112,12 +114,16 @@
   }
 
   function openContentEditor() {
+    $("dashboard").classList.add("form-focus");
+    $("dashboard").dataset.formMode = "content";
     $("contentEditorPanel").hidden = false;
     $("profileEditorPanel").hidden = true;
     window.scrollTo({ top: $("contentEditorPanel").offsetTop - 12, behavior: "smooth" });
   }
 
   function openProfileEditor() {
+    $("dashboard").classList.add("form-focus");
+    $("dashboard").dataset.formMode = "profile";
     $("profileEditorPanel").hidden = false;
     $("contentEditorPanel").hidden = true;
     setProfilePhase(0);
@@ -232,6 +238,8 @@
 
       toast("Profile updated.");
       $("profileEditorPanel").hidden = true;
+      $("dashboard").classList.remove("form-focus");
+      delete $("dashboard").dataset.formMode;
       setProfilePhase(0);
     } catch (err) {
       console.error("Profile save error:", err);
@@ -702,7 +710,7 @@
   });
 
   $("openProfileEditor").addEventListener("click", openProfileEditor);
-  $("closeProfileEditor").addEventListener("click", () => { $("profileEditorPanel").hidden = true; setProfilePhase(0); });
+  $("closeProfileEditor").addEventListener("click", () => { $("profileEditorPanel").hidden = true; $("dashboard").classList.remove("form-focus"); delete $("dashboard").dataset.formMode; setProfilePhase(0); });
   $("openContentEditor").addEventListener("click", () => { reset(); openContentEditor(); });
   $("contentForm").querySelectorAll("[data-content-next]").forEach(btn => btn.addEventListener("click", () => {
     if (contentPhase === 0) {

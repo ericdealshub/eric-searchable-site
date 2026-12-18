@@ -122,17 +122,30 @@ export default {async fetch(request,env){
  }
 
  if(url.pathname==="/google/stream"&&request.method==="GET"){
-  const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET);if(!t||!t.uid||!t.rowId)return new Response("Link expired or invalid.",{status:403});
+  const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET);
+  const errHeaders={"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Type","Cache-Control":"no-store","Content-Type":"text/plain; charset=utf-8"};
+  if(!t||!t.uid||!t.rowId)return new Response("stream_auth: link expired or invalid.",{status:403,headers:errHeaders});
+  let stage="record_lookup";
   try{
-   const file=await googleFileRow(env,t.uid,t.rowId),connection=await getGoogleConnection(env,t.uid,file.provider_connection_id);if(!connection)throw Error("Google account is disconnected.");
+   const file=await googleFileRow(env,t.uid,t.rowId);
+   stage="connection_lookup";
+   const connection=await getGoogleConnection(env,t.uid,file.provider_connection_id);
+   if(!connection)throw Error("Google account is disconnected or no longer authorized.");
+   stage="credential_and_token";
    const access=await googleAccess(env,connection),native=!!file.provider_metadata?.native;
+   stage="google_file_request";
    const target=native?"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"/export?mimeType=application/pdf":"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"?alt=media&supportsAllDrives=true";
    const headers={Authorization:"Bearer "+access};if(!native&&request.headers.has("Range"))headers.Range=request.headers.get("Range");
-   const upstream=await fetch(target,{headers});if(!upstream.ok){const problem=await upstream.json().catch(()=>({}));return new Response(problem.error?.message||("Google Drive could not provide this file ("+upstream.status+")."),{status:upstream.status});}
+   const upstream=await fetch(target,{headers});
+   if(!upstream.ok){
+    const raw=await upstream.text().catch(()=>"");
+    let message=raw;try{const problem=JSON.parse(raw);message=problem.error?.message||raw;}catch{}
+    return new Response("google_file_request: HTTP "+upstream.status+" — "+(message||"Google Drive rejected the file request."),{status:upstream.status,headers:errHeaders});
+   }
    const h=new Headers({"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length,Content-Range,Accept-Ranges","Cache-Control":"private, no-store","Content-Type":native?"application/pdf":(upstream.headers.get("Content-Type")||file.mime_type||"application/octet-stream"),"Content-Disposition":url.searchParams.get("download")==="1"?"attachment":"inline"});
    for(const key of ["Content-Length","Content-Range","Accept-Ranges"])if(upstream.headers.has(key))h.set(key,upstream.headers.get(key));
    return new Response(upstream.body,{status:upstream.status,headers:h});
-  }catch(e){return new Response(e.message||"Google Drive file unavailable.",{status:400});}
+  }catch(e){return new Response(stage+": "+(e.message||"Google Drive file unavailable."),{status:400,headers:errHeaders});}
  }
  if(url.pathname==="/download"&&request.method==="GET"){
   const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET),key=url.searchParams.get("key")||"";

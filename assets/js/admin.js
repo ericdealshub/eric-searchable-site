@@ -65,8 +65,20 @@
   }
 
   function showDashboard() {
-    $("loginPanel").hidden = true;
-    $("dashboard").hidden = false;
+    const loginPanel = $("loginPanel");
+    const dashboard = $("dashboard");
+
+    // Explicit display styles protect against browser/CSS rules overriding
+    // the HTML hidden attribute on some mobile browsers.
+    loginPanel.hidden = true;
+    loginPanel.style.display = "none";
+    loginPanel.setAttribute("aria-hidden", "true");
+
+    dashboard.hidden = false;
+    dashboard.style.display = "block";
+    dashboard.removeAttribute("aria-hidden");
+
+    msg("loginMessage", "");
     loadEntries();
     loadProfileEditor();
   }
@@ -513,6 +525,11 @@
       showDashboard();
     } catch (err) {
       console.error("Login error:", err);
+      // Keep the sign-in panel visible when authentication or admin checks fail.
+      $("loginPanel").hidden = false;
+      $("loginPanel").style.display = "block";
+      $("dashboard").hidden = true;
+      $("dashboard").style.display = "none";
       msg("loginMessage", err.message || "Sign-in failed.", true);
     } finally {
       if (loginBtn) loginBtn.disabled = false;
@@ -595,6 +612,12 @@
     if (editBtn) edit(editBtn.dataset.edit);
     if (delBtn) remove(delBtn.dataset.delete);
   });
+
+  // Start with one unambiguous screen state before restoring any session.
+  $("loginPanel").hidden = false;
+  $("loginPanel").style.display = "block";
+  $("dashboard").hidden = true;
+  $("dashboard").style.display = "none";
 
   // Restore an existing signed-in session.
   if (ready) {

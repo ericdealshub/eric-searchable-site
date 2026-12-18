@@ -494,23 +494,33 @@
     button.disabled = true;
     try {
       const object = getStorageObject(url);
-      if (object) {
-        const bucketName = cfg.STORAGE_BUCKET || "hub-media";
-        if (object.bucket !== bucketName) throw new Error("This image belongs to a different storage bucket and was not deleted.");
-        const { error: storageError } = await db.storage.from(bucketName).remove([object.path]);
-        if (storageError) throw storageError;
+      if (object && object.bucket !== (cfg.STORAGE_BUCKET || "hub-media")) {
+        throw new Error("This image belongs to a different storage bucket and was not changed.");
       }
+
       const patch = type === "cover"
         ? { cover_url: null, updated_at: new Date().toISOString() }
         : { gallery_urls: (entry.gallery_urls || []).filter(item => item !== url), updated_at: new Date().toISOString() };
       const { data, error } = await db.from("hub_entries").update(patch).eq("id", id).select("*").single();
       if (error) throw error;
+
       entries = entries.map(item => item.id === id ? data : item);
       renderSavedMedia(data);
+
+      if (object) {
+        const { error: storageError } = await db.storage
+          .from(object.bucket)
+          .remove([object.path]);
+        if (storageError) {
+          console.error("Storage object cleanup failed:", storageError);
+          toast("Image removed from the homepage, but its stored file could not be deleted: " + storageError.message);
+          return;
+        }
+      }
       toast(type === "cover" ? "Cover photo deleted." : "Screenshot deleted.");
     } catch (err) {
       console.error("Saved image deletion failed:", err);
-      toast(err.message || "Could not delete this image. Check Storage delete permissions.");
+      toast(err.message || "Could not delete this image.");
       button.disabled = false;
     }
   }

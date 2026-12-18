@@ -123,6 +123,7 @@
     $("profilePhotoPreview").innerHTML = data.profile_photo_url
       ? `<img src="${esc(data.profile_photo_url)}" alt="Current profile photo"><span>Current profile photo</span>`
       : "";
+    $("removeProfilePhotoBtn").hidden = !data.profile_photo_url;
 
     $("qualificationFilePreview").hidden =
       !(data.qualification_docs || []).length;
@@ -189,6 +190,7 @@
       $("profilePhotoPreview").innerHTML = profilePhotoUrl
         ? `<img src="${esc(profilePhotoUrl)}" alt="Profile photo"><span>Saved profile photo</span>`
         : "";
+      $("removeProfilePhotoBtn").hidden = !profilePhotoUrl;
 
       $("qualificationFilePreview").hidden = !docs.length;
       $("qualificationFilePreview").textContent =
@@ -201,6 +203,68 @@
     } catch (err) {
       console.error("Profile save error:", err);
       msg("profileMessage", err.message || "Could not save profile.", true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function removeProfilePhoto() {
+    const btn = $("removeProfilePhotoBtn");
+    if (!confirm("Remove your current profile photo from the public profile?")) return;
+
+    btn.disabled = true;
+    msg("profileMessage", "Removing profile photo…");
+
+    try {
+      const { data: profile, error: readError } = await db
+        .from("hub_profile")
+        .select("profile_photo_url")
+        .eq("id", 1)
+        .maybeSingle();
+
+      if (readError) throw readError;
+      if (!profile?.profile_photo_url) {
+        $("profilePhotoPreview").hidden = true;
+        $("profilePhotoPreview").innerHTML = "";
+        btn.hidden = true;
+        msg("profileMessage", "There is no saved profile photo to remove.");
+        return;
+      }
+
+      const object = getStorageObject(profile.profile_photo_url);
+      if (object && object.bucket !== (cfg.STORAGE_BUCKET || "hub-media")) {
+        throw new Error("The profile photo belongs to a different storage bucket. No changes were made.");
+      }
+
+      const { error: updateError } = await db
+        .from("hub_profile")
+        .update({ profile_photo_url: null, updated_at: new Date().toISOString() })
+        .eq("id", 1);
+
+      if (updateError) throw updateError;
+
+      $("profilePhotoPreview").hidden = true;
+      $("profilePhotoPreview").innerHTML = "";
+      $("profilePhotoFile").value = "";
+      btn.hidden = true;
+
+      if (object) {
+        const { error: storageError } = await db.storage
+          .from(object.bucket)
+          .remove([object.path]);
+
+        if (storageError) {
+          console.error("Profile photo storage deletion failed:", storageError);
+          msg("profileMessage", "The photo was removed from your public profile, but its stored file could not be deleted: " + storageError.message, true);
+          return;
+        }
+      }
+
+      msg("profileMessage", "Profile photo removed successfully.");
+      toast("Profile photo removed.");
+    } catch (err) {
+      console.error("Profile photo removal failed:", err);
+      msg("profileMessage", err.message || "Could not remove profile photo.", true);
     } finally {
       btn.disabled = false;
     }
@@ -605,6 +669,7 @@
 
   $("contentForm").addEventListener("submit", save);
   $("profileForm").addEventListener("submit", saveProfile);
+  $("removeProfilePhotoBtn").addEventListener("click", removeProfilePhoto);
 
   $("profilePhotoFile").addEventListener("change", () => {
     const f = $("profilePhotoFile").files[0];

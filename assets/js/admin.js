@@ -465,9 +465,21 @@
   function getStorageObject(url) {
     try {
       const parsed = new URL(url);
-      const match = parsed.pathname.match(/\\/storage\\/v1\\/object\\/(?:public|sign|authenticated)\\/([^/]+)\\/(.+)$/);
-      if (!match) return null;
-      return { bucket: decodeURIComponent(match[1]), path: decodeURIComponent(match[2]) };
+      const marker = "/storage/v1/object/";
+      const position = parsed.pathname.indexOf(marker);
+      if (position < 0) return null;
+      const remainder = parsed.pathname.slice(position + marker.length);
+      const slash = remainder.indexOf("/");
+      if (slash < 0) return null;
+      const visibility = remainder.slice(0, slash);
+      if (!["public", "sign", "authenticated"].includes(visibility)) return null;
+      const bucketAndPath = remainder.slice(slash + 1);
+      const nextSlash = bucketAndPath.indexOf("/");
+      if (nextSlash < 0) return null;
+      return {
+        bucket: decodeURIComponent(bucketAndPath.slice(0, nextSlash)),
+        path: decodeURIComponent(bucketAndPath.slice(nextSlash + 1))
+      };
     } catch (_) { return null; }
   }
 

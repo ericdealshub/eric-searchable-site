@@ -1,6 +1,6 @@
 (() => {
  const $=id=>document.getElementById(id),cfg=window.HUB_CONFIG||{},BUCKET="media-corner-private";
- let db,user,files=[],active=null,currentFolder="",urls=new Map(),urlExpiry=new Map();
+ let db,user,files=[],active=null,currentFolder="",urls=new Map(),urlExpiry=new Map(),pdfDoc=null,pdfPage=1,pdfScale=1;
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const size=n=>{if(!n)return"0 B";const u=["B","KB","MB","GB"];let i=0;while(n>=1024&&i<3){n/=1024;i++;}return n.toFixed(i?1:0)+" "+u[i];};
  function storage(){return{getItem:async k=>localStorage.getItem(k)||sessionStorage.getItem(k),setItem:async(k,v)=>{localStorage.setItem(k,v);sessionStorage.setItem(k,v);},removeItem:async k=>{localStorage.removeItem(k);sessionStorage.removeItem(k);}}}
@@ -46,12 +46,52 @@
    if(m.startsWith("video/")) $("player-stage").innerHTML='<div class="media-tools"><button data-seek="-10">↶ 10s</button><label>Speed <select data-rate><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label><button data-seek="10">10s ↷</button><button data-fullscreen>⛶ Fullscreen</button></div><video controls autoplay playsinline preload="metadata" src="'+esc(url)+'"></video>';
    else if(m.startsWith("audio/")) $("player-stage").innerHTML='<div class="audio-player-tools"><button data-seek="-15">↶ 15s</button><label>Speed <select data-rate><option>0.5</option><option>0.75</option><option selected>1</option><option>1.25</option><option>1.5</option><option>2</option></select></label><button data-seek="15">15s ↷</button></div><audio controls autoplay src="'+esc(url)+'"></audio>';
    else if(m.startsWith("image/")) $("player-stage").innerHTML='<div class="image-view-tools"><button data-zoom="-">−</button><button data-zoom="+">＋</button><button data-rotate>↻ Rotate</button><button data-fullscreen>⛶ Fullscreen</button><button data-reset-image>Reset</button></div><div class="image-canvas"><img data-view-image src="'+esc(url)+'" alt="'+esc(f.name)+'"></div>';
-   else if(m==="application/pdf") $("player-stage").innerHTML='<div class="document-tools"><button data-page="-1">← Previous page</button><label>Page <input data-page-number type="number" min="1" value="1"></label><button data-page="1">Next page →</button><button data-pdf-zoom="-">− Zoom</button><button data-pdf-zoom="+">＋ Zoom</button><a href="'+esc(url)+'" target="_blank" rel="noopener">Open full PDF ↗</a></div><iframe data-document-frame title="'+esc(f.name)+'" src="'+esc(url)+'#toolbar=1&navpanes=1&view=FitH" style="width:100%;height:calc(100% - 48px);border:0;background:#fff"></iframe>';
-   else if(isDocument(f)) $("player-stage").innerHTML='<div class="document-tools"><a href="'+esc(url)+'" target="_blank" rel="noopener">Open document ↗</a><a href="'+esc(url)+'" download="'+esc(f.name)+'">Download</a></div><p class="status">This document format may need a compatible app to display. Open or download it to read it.</p>';
+   else if(m==="application/pdf") await showPdf(url,f.name);
+   else if(isDocument(f)) await showTextOrOffice(url,f);
    else $("player-stage").innerHTML='<a class="primary" href="'+esc(url)+'" target="_blank" rel="noopener">Open or download this file</a>';
   }catch(e){$("player-stage").innerHTML='<p class="status">'+esc(e.message||"Unable to open this file.")+'</p>';}
  }
- async function load(){ $("lib-status").textContent="Loading your private collection…";const r=await db.from("hub_private_files").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;files=r.data||[];urls.clear();urlExpiry.clear();render();$("lib-status").textContent=files.length?"All "+files.length+" uploaded files from R2 and Supabase are listed here. Audio, video and photos play in the library; other file types can be opened or downloaded.":"No uploaded files found yet.";}
+ async function loadScript(src,test){
+  if(test())return;
+  await new Promise((resolve,reject)=>{const s=document.createElement("script");s.src=src;s.onload=resolve;s.onerror=()=>reject(Error("The document reader could not load. Check your internet connection and try again."));document.head.appendChild(s);});
+ }
+ async function showPdf(url,name){
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",()=>!!window.pdfjsLib);
+  const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  $("player-stage").innerHTML='<div class="document-tools"><button data-doc-page="-1">← Previous</button><span id="doc-page-label">Page 1</span><button data-doc-page="1">Next →</button><button data-doc-zoom="-">−</button><button data-doc-zoom="+">＋</button></div><div id="pdf-pages" class="pdf-pages"><p class="status">Loading document…</p></div>';
+  const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this PDF ("+response.status+").");
+  const bytes=await response.arrayBuffer();pdfDoc=await lib.getDocument({data:bytes}).promise;pdfPage=1;pdfScale=1;
+  const host=$("pdf-pages");host.innerHTML="";
+  for(let n=1;n<=pdfDoc.numPages;n++){
+   const page=await pdfDoc.getPage(n),viewport=page.getViewport({scale:pdfScale});
+   const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+   canvas.width=viewport.width;canvas.height=viewport.height;canvas.dataset.page=n;canvas.style.width="100%";canvas.style.height="auto";canvas.style.maxWidth="900px";canvas.style.background="#fff";canvas.style.margin="0 auto 12px";canvas.style.display="block";host.appendChild(canvas);
+   await page.render({canvasContext:ctx,viewport}).promise;
+  }
+  $("doc-page-label").textContent="Page 1 of "+pdfDoc.numPages;
+ }
+ async function showTextOrOffice(url,f){
+  const ext=f.name.split(".").pop().toLowerCase(),stage=$("player-stage");
+  if(["txt","md","csv","rtf"].includes(ext)||mime(f).startsWith("text/")){
+   const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this document.");
+   const text=await response.text();stage.innerHTML='<div class="document-tools"><span>Reading view</span><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><article id="text-document" class="text-document"></article>';$("#text-document").textContent=text;return;
+  }
+  if(ext==="docx"){
+   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js",()=>!!window.mammoth);
+   const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this Word document.");
+   const result=await window.mammoth.convertToHtml({arrayBuffer:await response.arrayBuffer()});
+   stage.innerHTML='<div class="document-tools"><span>Word reading view</span><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><article id="text-document" class="text-document"></article>';
+   $("#text-document").innerHTML=result.value;return;
+  }
+  if(["xlsx","xls","csv"].includes(ext)){
+   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",()=>!!window.XLSX);
+   const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this spreadsheet.");
+   const book=window.XLSX.read(await response.arrayBuffer(),{type:"array"}),html=book.SheetNames.map(n=>'<h3>'+esc(n)+'</h3>'+window.XLSX.utils.sheet_to_html(book.Sheets[n])).join("");
+   stage.innerHTML='<div class="document-tools"><span>Spreadsheet reading view</span></div><div class="text-document" id="sheet-document"></div>';$("#sheet-document").innerHTML=html;return;
+  }
+  stage.innerHTML='<div class="document-tools"><span>'+esc(f.name)+'</span><a href="'+esc(url)+'" download="'+esc(f.name)+'">Download original</a></div><p class="status">This format cannot currently be rendered by the built-in reader. PDFs, DOCX, TXT, CSV and Excel files can be read inside the app.</p>';
+ }
+ async function load(){ $("lib-status").textContent="Loading your private collection…";const r=await db.from("hub_private_files").select("*").order("created_at",{ascending:false});if(r.error)throw r.error;files=r.data||[];urls.clear();urlExpiry.clear();render();$("lib-status").textContent=files.length?"All "+files.length+" uploaded files from R2 and Supabase are listed here. PDF, DOCX, text and Excel documents can be read inside the library.":"No uploaded files found yet.";}
  async function enter(u){await admin(u);user=u;$("lib-login").hidden=true;$("lib-app").hidden=false;$("lib-signout").hidden=false;$("lib-account-label").textContent="Signed in";await load();}
  $("lib-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.submitter;b.disabled=true;$("lib-login-message").textContent="Signing in…";try{const r=await client().auth.signInWithPassword({email:$("lib-email").value.trim(),password:$("lib-password").value});if(r.error)throw r.error;await enter(r.data.user);}catch(err){$("lib-login-message").textContent=err.message||"Sign in failed.";}finally{b.disabled=false;}});
  $("lib-signout").addEventListener("click",async()=>{await db.auth.signOut();user=null;files=[];$("lib-app").hidden=true;$("lib-login").hidden=false;$("lib-signout").hidden=true;$("lib-account-label").textContent="Private library";});
@@ -70,11 +110,12 @@
   if(e.target.matches("[data-zoom]")){const img=$("[data-view-image]");if(img){let z=Number(img.dataset.zoom||1)*(e.target.dataset.zoom==="+"?1.2:1/1.2);z=Math.min(5,Math.max(.25,z));img.dataset.zoom=z;img.style.transform="scale("+z+")";}}
   if(e.target.matches("[data-rotate]")){const img=$("[data-view-image]");if(img){let a=(Number(img.dataset.rotate||0)+90)%360;img.dataset.rotate=a;img.style.rotate=a+"deg";}}
   if(e.target.matches("[data-reset-image]")){const img=$("[data-view-image]");if(img){img.dataset.zoom=1;img.dataset.rotate=0;img.style.transform="scale(1)";img.style.rotate="0deg";}}
-  if(e.target.matches("[data-pdf-zoom]")){const frame=$("[data-document-frame]");if(frame){let z=Number(frame.dataset.zoom||100)+(e.target.dataset.pdfZoom==="+"?20:-20);z=Math.min(200,Math.max(50,z));frame.dataset.zoom=z;frame.src=frame.src.replace(/#.*$/,"")+"#toolbar=1&navpanes=1&zoom="+z;}}
-  if(e.target.matches("[data-page]")){const frame=$("[data-document-frame]"),input=$("[data-page-number]");if(frame&&input){let p=Math.max(1,Number(input.value||1)+Number(e.target.dataset.page));input.value=p;frame.src=frame.src.replace(/#.*$/,"")+"#page="+p+"&toolbar=1&navpanes=1";}}
+  if(e.target.matches("[data-doc-page]")&&pdfDoc){pdfPage=Math.max(1,Math.min(pdfDoc.numPages,pdfPage+Number(e.target.dataset.docPage)));const target=$('pdf-pages').querySelector('[data-page="'+pdfPage+'"]');if(target)target.scrollIntoView({behavior:"smooth",block:"start"});$("doc-page-label").textContent="Page "+pdfPage+" of "+pdfDoc.numPages;}
+  if(e.target.matches("[data-doc-zoom]")&&pdfDoc){pdfScale=Math.max(.7,Math.min(2,pdfScale+(e.target.dataset.docZoom==="+"?.2:-.2)));const page=$("pdf-pages");page.style.zoom=String(pdfScale);}
+  if(e.target.matches("[data-doc-text-zoom]")){const doc=$("text-document")||$("sheet-document");if(doc){let z=Number(doc.dataset.zoom||100)+(e.target.dataset.docTextZoom==="+"?10:-10);z=Math.max(70,Math.min(180,z));doc.dataset.zoom=z;doc.style.fontSize=z+"%";}}
  });
- $("player-stage").addEventListener("change",e=>{if(e.target.matches("[data-rate]")){const m=$("player-stage").querySelector("video,audio");if(m)m.playbackRate=Number(e.target.value);}if(e.target.matches("[data-page-number]")){const f=$("[data-document-frame]");if(f){const p=Math.max(1,Number(e.target.value||1));e.target.value=p;f.src=f.src.replace(/#.*$/,"")+"#page="+p+"&toolbar=1&navpanes=1";}}});
- $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});$("player-stage").innerHTML="";$("player-modal").hidden=true;});
+ $("player-stage").addEventListener("change",e=>{if(e.target.matches("[data-rate]")){const m=$("player-stage").querySelector("video,audio");if(m)m.playbackRate=Number(e.target.value);}});
+ $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});$("player-stage").innerHTML="";pdfDoc=null;$("player-modal").hidden=true;});
  $("player-modal").addEventListener("click",e=>{if(e.target===$("player-modal"))$("player-close").click();});
  async function init(){try{const c=client(),r=await c.auth.getSession();if(r.data.session)await enter(r.data.session.user);c.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"&&!session){$("lib-app").hidden=true;$("lib-login").hidden=false;$("lib-signout").hidden=true;}});}catch(e){$("lib-login-message").textContent=e.message||"Unable to load library.";}}
  init();

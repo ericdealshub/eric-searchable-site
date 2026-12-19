@@ -1,5 +1,5 @@
 const DEFAULT_QUOTA=10*1000**3,DEFAULT_PART=32*1024**2,MAX_OBJECT_BYTES=5*1024**4;
-const cors=origin=>({"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Authorization,Content-Type,X-Upload-Key,X-Upload-Id,X-Part-Number","Access-Control-Max-Age":"86400","Vary":"Origin"});
+const cors=origin=>({"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Methods":"GET,POST,OPTIONS","Access-Control-Allow-Headers":"Authorization,Content-Type,X-Upload-Key,X-Upload-Id,X-Part-Number,X-File-Name,X-Relative-Path,X-File-Size","Access-Control-Max-Age":"86400","Vary":"Origin"});
 const json=(data,status,origin)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8",...cors(origin)}});
 const enc=s=>new TextEncoder().encode(s);
 const b64=a=>btoa(String.fromCharCode(...new Uint8Array(a))).split("+").join("-").split("/").join("_").replace(/=+$/,"");
@@ -262,6 +262,20 @@ export default {async fetch(request,env){
    if(!r.ok||!d.uploadUrl||!d.authorizationToken)throw Error(d.message||"Backblaze could not prepare an upload URL.");
    return json({uploadUrl:d.uploadUrl,authorizationToken:d.authorizationToken,bucket:env.B2_BUCKET_NAME},200,allowed);
   }
+  if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/upload"){
+   const connections=await getBackblazeConnection(env,uid);if(!connections.length)throw Error("Connect your Backblaze B2 bucket first.");
+   const size=Number(request.headers.get("X-File-Size")||request.headers.get("Content-Length")||0);if(!Number.isSafeInteger(size)||size<1||size>5*1000*1000*1000)throw Error("Backblaze direct uploads support files up to 5 GB.");
+   const rawName=request.headers.get("X-File-Name")||"upload.bin",relative=request.headers.get("X-Relative-Path")||rawName,parts=relative.split("/").filter(Boolean).map(x=>x.replace(/[\\\\]/g,"_")),fileName=parts.join("/")||rawName;
+   const auth=await backblazeAuthorize(env);if(!auth.allowed?.capabilities?.includes("writeFiles"))throw Error("The Backblaze application key needs writeFiles permission.");
+   const prepared=await fetch(auth.apiUrl+"/b2api/v2/b2_get_upload_url",{method:"POST",headers:{Authorization:auth.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({bucketId:auth.bucket.bucketId})}),target=await prepared.json().catch(()=>({}));
+   if(!prepared.ok||!target.uploadUrl)throw Error(target.message||"Backblaze could not prepare the upload.");
+   const uploaded=await fetch(target.uploadUrl,{method:"POST",headers:{Authorization:target.authorizationToken,"X-Bz-File-Name":encodeURIComponent(fileName).replace(/%2F/gi,"/"),"Content-Type":request.headers.get("Content-Type")||"application/octet-stream","Content-Length":String(size),"X-Bz-Content-Sha1":"do_not_verify","X-Bz-Info-src_last_modified_millis":String(Date.now())},body:request.body}),result=await uploaded.json().catch(()=>({}));
+   if(!uploaded.ok||!result.fileId)throw Error(result.message||"Backblaze upload failed ("+uploaded.status+").");
+   const name=parts.pop()||rawName,folder=["Backblaze B2",env.B2_BUCKET_NAME,parts.join("/")].filter(Boolean).join("/"),connection=connections[0],base=env.SUPABASE_URL.replace(/\\/$/,"");
+   const saved=await fetch(base+"/rest/v1/hub_private_files",{method:"POST",headers:{...sbHeaders(env),Prefer:"return=representation"},body:JSON.stringify({user_id:uid,name,folder_path:folder,object_key:null,mime_type:request.headers.get("Content-Type")||"application/octet-stream",size_bytes:size,last_modified:Date.now(),storage_provider:"backblaze_b2",external_file_id:result.fileId,external_url:null,provider_connection_id:connection.id,provider_metadata:{bucketName:env.B2_BUCKET_NAME,fileName,accountId:auth.accountId},is_published:false})});
+   if(!saved.ok)throw Error("File uploaded to Backblaze, but its library index could not be saved. Sync Backblaze files to index it.");
+   return json({ok:true,fileId:result.fileId,name},200,allowed);
+  }
   if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/sync"){
    const connections=await getBackblazeConnection(env,uid);if(!connections.length)throw Error("Connect your Backblaze B2 bucket first.");
    const auth=await backblazeAuthorize(env),results=[],errors=[];
@@ -272,6 +286,32 @@ export default {async fetch(request,env){
    const b=await request.json(),file=await backblazeFileRow(env,uid,String(b.recordId||""));
    const payload=b64(enc(JSON.stringify({uid,rowId:file.id,exp:Math.floor(Date.now()/1000)+3600}))),token=payload+"."+await sign(payload,env.DOWNLOAD_SECRET);
    return json({url:url.origin+"/backblaze/stream?token="+encodeURIComponent(token),expiresIn:3600},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/providers/google/accounts"){
+   const accounts=await getGoogleConnection(env,uid);return json({accounts:accounts.map(c=>({id:c.id,email:c.account_email||c.display_name||"Google Drive",scopes:c.scopes||[]}))},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/providers/google/upload"){
+   const connectionId=url.searchParams.get("connectionId")||"",connection=await getGoogleConnection(env,uid,connectionId||undefined);
+   if(!connection)throw Error("Choose a connected Google Drive account first.");
+   if(!String(connection.scopes||[]).includes("https://www.googleapis.com/auth/drive.file"))throw Error("Reconnect this Google Drive account and approve the new file-creation permission before uploading.");
+   const size=Number(request.headers.get("X-File-Size")||request.headers.get("Content-Length")||0);if(!Number.isSafeInteger(size)||size<1||size>5*1000*1000*1000)throw Error("Google Drive uploads from this page currently support files up to 5 GB.");
+   const rawName=request.headers.get("X-File-Name")||"upload.bin",relative=request.headers.get("X-Relative-Path")||rawName,parts=relative.split("/").filter(Boolean).map(x=>x.replace(/[\\\\]/g,"_")),name=parts.pop()||rawName,token=await googleAccess(env,connection),baseApi="https://www.googleapis.com/drive/v3/files";
+   let parentId="root";
+   for(const folderName of parts){
+    const q=new URLSearchParams({q:"name = '"+folderName.replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"' and mimeType = 'application/vnd.google-apps.folder' and '"+parentId+"' in parents and trashed = false",pageSize:"10",fields:"files(id,name)"}),listed=await fetch(baseApi+"?"+q.toString(),{headers:{Authorization:"Bearer "+token}}),ld=await listed.json().catch(()=>({}));
+    if(!listed.ok)throw Error(ld.error?.message||"Could not check Google Drive folders.");let folder=(ld.files||[])[0];
+    if(!folder){const created=await fetch(baseApi,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({name:folderName,mimeType:"application/vnd.google-apps.folder",parents:parentId==="root"?[]:[parentId]})});folder=await created.json().catch(()=>({}));if(!created.ok||!folder.id)throw Error(folder.error?.message||"Could not create folder in Google Drive.");}
+    parentId=folder.id;
+   }
+   const mime=request.headers.get("Content-Type")||"application/octet-stream",start=await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType,size,modifiedTime,parents,webViewLink",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json","X-Upload-Content-Type":mime,"X-Upload-Content-Length":String(size)},body:JSON.stringify({name,mimeType:mime,parents:parentId==="root"?[]:[parentId]})});
+   if(!start.ok){const e=await start.json().catch(()=>({}));throw Error(e.error?.message||"Google Drive could not start the upload ("+start.status+").");}
+   const session=start.headers.get("Location");if(!session)throw Error("Google Drive did not return an upload session.");
+   const uploaded=await fetch(session,{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":mime,"Content-Length":String(size)},body:request.body}),file=await uploaded.json().catch(()=>({}));
+   if(!uploaded.ok||!file.id)throw Error(file.error?.message||"Google Drive upload failed ("+uploaded.status+").");
+   const folderPath=["Google Drive",connection.account_email||connection.display_name||"Google account",parts.join("/")].filter(Boolean).join("/"),base=env.SUPABASE_URL.replace(/\\/$/,"");
+   const saved=await fetch(base+"/rest/v1/hub_private_files",{method:"POST",headers:{...sbHeaders(env),Prefer:"return=representation"},body:JSON.stringify({user_id:uid,name:file.name||name,folder_path:folderPath,object_key:null,mime_type:file.mimeType||mime,size_bytes:Number(file.size)||size,last_modified:file.modifiedTime?Date.parse(file.modifiedTime):Date.now(),storage_provider:"google_drive",external_file_id:file.id,external_url:file.webViewLink||null,provider_connection_id:connection.id,provider_metadata:{parents:file.parents||[],webViewLink:file.webViewLink||null,native:false,account_email:connection.account_email||null},is_published:false})});
+   if(!saved.ok)throw Error("File uploaded to Google Drive, but its library index could not be saved. Sync Google Drive files to index it.");
+   return json({ok:true,fileId:file.id,name:file.name||name,account:connection.account_email||connection.display_name},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/providers/google/sync"){
    const connections=await getGoogleConnection(env,uid);if(!connections.length)throw Error("No Google Drive accounts are connected yet.");
@@ -333,7 +373,7 @@ export default {async fetch(request,env){
   if(request.method==="POST"&&url.pathname==="/api/providers/google/connect"){
    if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET||!(env.OAUTH_STATE_SECRET||env.DOWNLOAD_SECRET))throw Error("Google OAuth secrets are not configured in Cloudflare yet.");
    const payload=b64(enc(JSON.stringify({provider:"google_drive",uid,exp:Math.floor(Date.now()/1000)+600,nonce:crypto.randomUUID()}))),state=payload+"."+await sign(payload,env.OAUTH_STATE_SECRET||env.DOWNLOAD_SECRET);
-   const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:url.origin+"/oauth/google/callback",response_type:"code",scope:"openid email https://www.googleapis.com/auth/drive.readonly",access_type:"offline",prompt:"select_account consent",include_granted_scopes:"true",state});
+   const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:url.origin+"/oauth/google/callback",response_type:"code",scope:"openid email https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file",access_type:"offline",prompt:"select_account consent",include_granted_scopes:"true",state});
    return json({authorization_url:"https://accounts.google.com/o/oauth2/v2/auth?"+params.toString()},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/init"){

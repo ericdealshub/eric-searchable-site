@@ -285,7 +285,7 @@ export default {async fetch(request,env){
    if(!fileId||!Number.isInteger(partNumber)||partNumber<1||partNumber>10000||!/^[a-f0-9]{40}$/i.test(sha1))throw Error("Invalid Backblaze part details.");
    const auth=await backblazeAuthorize(env),prepared=await fetch(auth.apiUrl+"/b2api/v2/b2_get_upload_part_url",{method:"POST",headers:{Authorization:auth.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({fileId})}),target=await prepared.json().catch(()=>({}));
    if(!prepared.ok||!target.uploadUrl)throw Error(target.message||"Backblaze could not prepare this part.");
-   const uploaded=await fetch(target.uploadUrl,{method:"POST",headers:{Authorization:target.authorizationToken,"X-Bz-Part-Number":String(partNumber),"Content-Length":request.headers.get("Content-Length")||"0","X-Bz-Content-Sha1":sha1},body:request.body}),d=await uploaded.json().catch(()=>({}));
+   const bytes=await request.arrayBuffer();if(!bytes.byteLength)throw Error("Backblaze received an empty upload part.");const uploaded=await fetch(target.uploadUrl,{method:"POST",headers:{Authorization:target.authorizationToken,"X-Bz-Part-Number":String(partNumber),"Content-Length":String(bytes.byteLength),"X-Bz-Content-Sha1":sha1},body:bytes}),d=await uploaded.json().catch(()=>({}));
    if(!uploaded.ok||!d.partNumber)throw Error(d.message||"Backblaze part upload failed ("+uploaded.status+").");
    return json({ok:true,partNumber:d.partNumber,contentLength:d.contentLength,contentSha1:d.contentSha1||sha1},200,allowed);
   }

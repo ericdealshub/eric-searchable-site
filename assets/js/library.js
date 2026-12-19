@@ -240,7 +240,7 @@
  async function showPdf(url,name){
   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",()=>!!window.pdfjsLib);
   const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  $("player-stage").innerHTML='<div class="document-tools pdf-toolbar"><button data-doc-page="-1">← Previous</button><span id="doc-page-label">Page 1 of 1</span><button data-doc-page="1">Next →</button><button data-doc-zoom="-">−</button><button data-doc-zoom="+">＋</button><button type="button" data-pdf-fullscreen>⛶ View one page</button><button type="button" data-pdf-exit-fullscreen hidden>← All pages</button><span class="pdf-gesture-hint">In page view: pinch to zoom · drag to move · swipe to change page</span></div><div id="pdf-pages" class="pdf-pages"><p class="status">Loading document…</p></div>';
+  $("player-stage").innerHTML='<div class="document-tools pdf-toolbar"><button data-doc-page="-1">← Previous</button><span id="doc-page-label">Page 1 of 1</span><button data-doc-page="1">Next →</button><button data-doc-zoom="-">−</button><button data-doc-zoom="+">＋</button><button type="button" data-pdf-fullscreen>⛶ View full screen</button><button type="button" data-pdf-exit-fullscreen hidden>← All pages</button><span class="pdf-gesture-hint">In page view: pinch to zoom · drag to move · swipe to change page</span></div><div id="pdf-pages" class="pdf-pages"><p class="status">Loading document…</p></div>';
   const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this PDF ("+response.status+").");
   const bytes=await response.arrayBuffer();pdfDoc=await lib.getDocument({data:bytes}).promise;pdfPage=1;
   const first=await pdfDoc.getPage(1),base=first.getViewport({scale:1}),host=$("pdf-pages");
@@ -251,26 +251,26 @@
   const ext=f.name.split(".").pop().toLowerCase(),stage=$("player-stage");
   if(["txt","md","rtf"].includes(ext)||mime(f).startsWith("text/")){
    const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this document.");
-   const text=await response.text();stage.innerHTML='<div class="document-tools"><span>Reading view</span><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><article id="text-document" class="text-document"></article>';$("#text-document").textContent=text;return;
+   const text=await response.text();stage.innerHTML='<div class="document-tools"><span>Reading view</span><button type="button" data-doc-fullscreen>⛶ View full screen</button><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><article id="text-document" class="text-document"></article>';$("#text-document").textContent=text;return;
   }
   if(ext==="csv"||["xlsx","xls"].includes(ext)){
    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",()=>!!window.XLSX);
    const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this spreadsheet.");
    const book=window.XLSX.read(await response.arrayBuffer(),{type:"array"}),html=book.SheetNames.map(n=>'<h3>'+esc(n)+'</h3>'+window.XLSX.utils.sheet_to_html(book.Sheets[n])).join("");
-   stage.innerHTML='<div class="document-tools"><span>Spreadsheet reading view</span><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><div class="text-document" id="sheet-document"></div>';$("#sheet-document").innerHTML=html;return;
+   stage.innerHTML='<div class="document-tools"><span>Spreadsheet reading view</span><button type="button" data-doc-fullscreen>⛶ View full screen</button><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><div class="text-document" id="sheet-document"></div>';$("#sheet-document").innerHTML=html;return;
   }
   if(ext==="docx"){
    await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js",()=>!!window.mammoth);
    const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this Word document.");
    const result=await window.mammoth.convertToHtml({arrayBuffer:await response.arrayBuffer()});
-   stage.innerHTML='<div class="document-tools"><span>Word reading view</span><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><article id="text-document" class="text-document"></article>';
+   stage.innerHTML='<div class="document-tools"><span>Word reading view</span><button type="button" data-doc-fullscreen>⛶ View full screen</button><button data-doc-text-zoom="-">A−</button><button data-doc-text-zoom="+">A＋</button></div><article id="text-document" class="text-document"></article>';
    $("#text-document").innerHTML=result.value;return;
   }
   if(ext==="epub"){
    await loadScript("https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js",()=>!!window.ePub);
    const response=await fetch(url);if(!response.ok)throw Error("Could not retrieve this ebook.");
    const bytes=await response.arrayBuffer();epubBook=window.ePub(bytes);
-   stage.innerHTML='<div class="document-tools"><button data-epub-prev>← Previous</button><span id="epub-location">Opening ebook…</span><button data-epub-next>Next →</button></div><div id="epub-reader" class="epub-reader"></div>';
+   stage.innerHTML='<div class="document-tools"><button type="button" data-doc-fullscreen>⛶ View full screen</button><button data-epub-prev>← Previous</button><span id="epub-location">Opening ebook…</span><button data-epub-next>Next →</button></div><div id="epub-reader" class="epub-reader"></div>';
    const rendition=epubBook.renderTo("epub-reader",{width:"100%",height:"100%",flow:"paginated",spread:"none"});
    await rendition.display();window.__hubEpubRendition=rendition;
    rendition.on("relocated",location=>{const label=$("epub-location");if(label&&location.start)label.textContent=location.start.displayed.page+" / "+location.start.displayed.total;});
@@ -376,6 +376,7 @@
   if(e.target.matches("[data-office-open]")&&officeViewUrl){$("player-stage").innerHTML='<iframe class="office-frame" title="Microsoft Office document viewer" referrerpolicy="no-referrer" src="'+esc(officeViewUrl)+'" allowfullscreen></iframe>';officeViewUrl="";}
   if(e.target.matches("[data-doc-page]")&&pdfDoc){const next=Math.max(1,Math.min(pdfDoc.numPages,pdfPage+Number(e.target.dataset.docPage)));if(next!==pdfPage){setPdfPage(next);if(pdfFocusMode&&!pdfRendering){pdfRendering=true;fitFocusedPdfPage().catch(err=>console.error(err)).finally(()=>pdfRendering=false);}}}
   if(e.target.matches("[data-doc-zoom]")&&pdfDoc&&!pdfRendering){const buttons=$("player-stage").querySelectorAll("[data-doc-zoom]");const next=Math.max(.5,Math.min(3,Math.round((pdfScale+(e.target.dataset.docZoom==="+"?.2:-.2))*100)/100));if(next!==pdfScale){pdfScale=next;pdfRendering=true;buttons.forEach(button=>button.disabled=true);(pdfFocusMode?renderFocusedPdfPage():renderPdfPages()).catch(err=>{console.error(err);}).finally(()=>{pdfRendering=false;buttons.forEach(button=>button.disabled=false);});}}
+  if(e.target.matches("[data-doc-fullscreen]")){const stage=$("player-stage");if(stage&&stage.requestFullscreen){const request=stage.requestFullscreen();if(request&&request.catch)request.catch(()=>stage.classList.add("document-fullscreen-fallback"));}else if(stage){stage.classList.add("document-fullscreen-fallback");}}
   if(e.target.matches("[data-doc-text-zoom]")){const doc=$("text-document")||$("sheet-document");if(doc){let z=Number(doc.dataset.zoom||100)+(e.target.dataset.docTextZoom==="+"?10:-10);z=Math.max(70,Math.min(180,z));doc.dataset.zoom=z;doc.style.fontSize=z+"%";}}
  });
 

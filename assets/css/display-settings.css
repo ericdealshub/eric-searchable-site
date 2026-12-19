@@ -641,3 +641,21 @@ html[data-site-theme="light"] #hub-display-panel p{color:#60666e!important}
 html[data-eye-protection="low"] #hub-eye-overlay{opacity:.055!important}
 html[data-eye-protection="medium"] #hub-eye-overlay{opacity:.10!important}
 html[data-eye-protection="high"] #hub-eye-overlay{opacity:.16!important}
+
+
+/* Homepage hero CTA: keep Explore my work black with white content in light mode. */
+html[data-site-theme="light"] body .hero-actions a.btn-primary,
+html[data-site-theme="light"] body .hero-actions a.btn-primary *,
+html[data-site-theme="light"] body .hero-actions a.btn-primary:visited{
+ background-color:#000000!important;
+ background-image:none!important;
+ color:#ffffff!important;
+ -webkit-text-fill-color:#ffffff!important;
+ border:1px solid #000000!important;
+}
+html[data-site-theme="light"] body .hero-actions a.btn-primary:hover,
+html[data-site-theme="light"] body .hero-actions a.btn-primary:focus-visible{
+ background-color:#202020!important;
+ color:#ffffff!important;
+ -webkit-text-fill-color:#ffffff!important;
+}

@@ -273,13 +273,13 @@ export default {async fetch(request,env){
    return json({fileId:d.fileId,name:parts.pop()||rawName,parts,relative,size},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/upload-part"){
-   const b=await request.json().catch(()=>({})),fileId=String(b.fileId||""),partNumber=Number(b.partNumber),sha1=String(b.sha1||"");
+   const fileId=url.searchParams.get("fileId")||"",partNumber=Number(url.searchParams.get("partNumber")),sha1=url.searchParams.get("sha1")||"";
    if(!fileId||!Number.isInteger(partNumber)||partNumber<1||partNumber>10000||!/^[a-f0-9]{40}$/i.test(sha1))throw Error("Invalid Backblaze part details.");
    const auth=await backblazeAuthorize(env),prepared=await fetch(auth.apiUrl+"/b2api/v2/b2_get_upload_part_url",{method:"POST",headers:{Authorization:auth.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({fileId})}),target=await prepared.json().catch(()=>({}));
    if(!prepared.ok||!target.uploadUrl)throw Error(target.message||"Backblaze could not prepare this part.");
-   const uploaded=await fetch(target.uploadUrl,{method:"POST",headers:{Authorization:target.authorizationToken,"X-Bz-Part-Number":String(partNumber),"Content-Length":request.headers.get("Content-Length")||"", "X-Bz-Content-Sha1":sha1},body:request.body}),d=await uploaded.json().catch(()=>({}));
+   const uploaded=await fetch(target.uploadUrl,{method:"POST",headers:{Authorization:target.authorizationToken,"X-Bz-Part-Number":String(partNumber),"X-Bz-Content-Sha1":sha1},body:request.body}),d=await uploaded.json().catch(()=>({}));
    if(!uploaded.ok||!d.partNumber)throw Error(d.message||"Backblaze part upload failed ("+uploaded.status+").");
-   return json({ok:true,partNumber:d.partNumber,contentLength:d.contentLength,contentSha1:d.contentSha1},200,allowed);
+   return json({ok:true,partNumber:d.partNumber,contentLength:d.contentLength,contentSha1:d.contentSha1||sha1},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/upload-finish"){
    const b=await request.json(),connections=await getBackblazeConnection(env,uid),fileId=String(b.fileId||""),partSha1Array=b.partSha1Array;

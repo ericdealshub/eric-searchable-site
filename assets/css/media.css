@@ -267,3 +267,12 @@ html,body{width:100%;overflow-x:clip}
 .mc-image-viewport img{max-width:none!important;max-height:none!important;object-fit:contain;transition:transform .12s ease;cursor:grab}
 .mc-player{outline:none}
 .mc-player:focus-visible{outline:2px solid #e8c879;outline-offset:3px}
+
+/* Unified keyboard and TV-remote accessibility */
+.player-stage:focus-visible,.mc-player:focus-visible{outline:2px solid #9c8cff;outline-offset:3px}
+.player-stage button:focus-visible,.mc-player button:focus-visible,.document-tools button:focus-visible{outline:2px solid #b8adff;outline-offset:3px;filter:brightness(1.18)}
+.pdf-pages canvas[tabindex],.text-document{scroll-margin:16px}
+.mc-player iframe{width:100%;min-height:65vh;border:0;background:#080d18}
+.mc-player video,.mc-player audio{max-width:100%;touch-action:manipulation}
+.mc-image-viewport{overflow:auto;max-height:78vh;overscroll-behavior:contain;touch-action:pan-x pan-y}
+.mc-image-viewport img{transform-origin:center center;user-select:none;-webkit-user-drag:none}

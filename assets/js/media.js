@@ -434,29 +434,56 @@
   const CLOUD_CHUNK=16*1024*1024;
   async function sha1Hex(blob){const digest=await crypto.subtle.digest("SHA-1",await blob.arrayBuffer());return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");}
   async function uploadBackblazeFile(f,relative,index,total){
-    const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+" · Backblaze B2</strong><div class='mc-upload-state'>Preparing multipart upload…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Cancel upload</button>";$("mc-queue").appendChild(row);
-    const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),id="backblaze|"+fileId(f);saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Multipart upload to Backblaze B2",progress:0});cancel.addEventListener("click",()=>controller.abort());
+    const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+" · Backblaze B2</strong><div class='mc-upload-state'>Recovering multipart upload…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Pause upload</button>";$("mc-queue").appendChild(row);
+    const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),id="backblaze|"+fileId(f),states=getStates();let st=states[id]||null;
+    saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Recovering Backblaze upload session",progress:Number(getTasks()[id]?.progress)||0});cancel.addEventListener("click",()=>controller.abort());
     try{
-      const start=await api("/api/providers/backblaze/upload-start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:f.name,relative,size:f.size,mime:mimeOf(f)})});
-      const count=Math.ceil(f.size/CLOUD_CHUNK),checks=new Array(count),progress=new Array(count).fill(0);let next=0,completed=0;
-      async function partWorker(){while(true){const n=next++;if(n>=count)return;const offset=n*CLOUD_CHUNK,blob=f.slice(offset,Math.min(f.size,offset+CLOUD_CHUNK)),sha1=await sha1Hex(blob);let attempt=0;
-        while(true){try{const part=await uploadXhr(API+"/api/providers/backblaze/upload-part?partNumber="+(n+1)+"&fileId="+encodeURIComponent(start.fileId)+"&sha1="+sha1,"POST",{"Authorization":"Bearer "+await accessToken(),"Content-Type":"application/octet-stream"},blob,controller.signal);if(part.status<200||part.status>=300)throw Error("Backblaze part "+(n+1)+" failed ("+part.status+"): "+part.text.slice(0,160));const data=JSON.parse(part.text||"{}");checks[n]=data.contentSha1||sha1;completed++;progress[n]=blob.size;const loaded=progress.reduce((a,b)=>a+b,0);bar.value=loaded/f.size*100;label.textContent="Uploading · file "+(index+1)+"/"+total+" · "+sizeText(loaded)+" of "+sizeText(f.size);taskUpdate(id,"uploading","Backblaze multipart upload",bar.value);break;}catch(e){if(controller.signal.aborted)throw e;if(++attempt>=3)throw e;await new Promise(r=>setTimeout(r,700*attempt));}}
+      if(!st?.fileId){
+        const started=await api("/api/providers/backblaze/upload-start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:f.name,relative,size:f.size,mime:mimeOf(f)})});
+        st={fileId:started.fileId,name:started.name,parts:started.parts||[],size:f.size,lastModified:f.lastModified,relative,mime:mimeOf(f),partChecksums:{}};states[id]=st;setStates(states);
+      }
+      if(Number(st.size)!==f.size||Number(st.lastModified)!==f.lastModified)throw Error("This is not the same original file. The saved upload was not changed.");
+      const recovered=await api("/api/providers/backblaze/upload-resume",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:st.fileId})});
+      const count=Math.ceil(f.size/CLOUD_CHUNK),checks=new Array(count),progress=new Array(count).fill(0);
+      for(const part of recovered.parts||[]){const n=Number(part.partNumber);if(n>=1&&n<=count){checks[n-1]=part.contentSha1;progress[n-1]=Math.min(CLOUD_CHUNK,f.size-(n-1)*CLOUD_CHUNK);}}
+      let next=0,completed=progress.reduce((a,b)=>a+b,0);bar.value=completed/f.size*100;label.textContent="Resuming from "+sizeText(completed)+" of "+sizeText(f.size);
+      async function partWorker(){while(true){const n=next++;if(n>=count)return;if(checks[n])continue;const offset=n*CLOUD_CHUNK,blob=f.slice(offset,Math.min(f.size,offset+CLOUD_CHUNK)),sha1=await sha1Hex(blob);let attempt=0;
+        while(true){try{const part=await uploadXhr(API+"/api/providers/backblaze/upload-part?partNumber="+(n+1)+"&fileId="+encodeURIComponent(st.fileId)+"&sha1="+sha1,"POST",{"Authorization":"Bearer "+await accessToken(),"Content-Type":"application/octet-stream"},blob,controller.signal);if(part.status<200||part.status>=300)throw Error("Backblaze part "+(n+1)+" failed ("+part.status+"): "+part.text.slice(0,160));const data=JSON.parse(part.text||"{}");checks[n]=data.contentSha1||sha1;progress[n]=blob.size;completed=progress.reduce((a,b)=>a+b,0);st.partChecksums=checks;states[id]=st;setStates(states);bar.value=completed/f.size*100;label.textContent="Uploading · "+sizeText(completed)+" of "+sizeText(f.size);taskUpdate(id,"uploading","Backblaze multipart upload · confirmed parts saved",bar.value);break;}catch(e){if(controller.signal.aborted)throw e;if(++attempt>=3)throw e;await new Promise(r=>setTimeout(r,700*attempt));}}
       }}
-      await Promise.all([partWorker(),partWorker()]);const finish=await api("/api/providers/backblaze/upload-finish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:start.fileId,partSha1Array:checks,name:start.name,parts:start.parts,size:f.size,mime:mimeOf(f)})});
-      label.textContent="✓ Complete — uploaded to Backblaze B2";bar.value=100;bar.hidden=true;row.classList.add("mc-queue-complete");row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Uploaded to Backblaze B2 successfully",100);transferNotice("Upload complete",f.name);return true;
-    }catch(e){row.dataset.active="false";if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled.";taskUpdate(id,"cancelled","Backblaze upload cancelled",bar.value);cancel.textContent="Cancelled";cancel.disabled=true;}else{label.textContent="Paused: "+e.message;cancel.remove();taskUpdate(id,"paused","Backblaze upload failed: "+e.message,bar.value);}return false;}
+      await Promise.all([partWorker(),partWorker()]);if(controller.signal.aborted)throw new DOMException("Upload paused","AbortError");
+      if(checks.some(x=>!x))throw Error("Some Backblaze parts are not confirmed. Resume to retry them.");
+      const finish=await api("/api/providers/backblaze/upload-finish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fileId:st.fileId,partSha1Array:checks,name:st.name||f.name,parts:st.parts||[],size:f.size,mime:mimeOf(f)})});
+      delete states[id];setStates(states);label.textContent="✓ Complete — uploaded to Backblaze B2";bar.value=100;bar.hidden=true;row.classList.add("mc-queue-complete");row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Uploaded to Backblaze B2 successfully",100);transferNotice("Upload complete",f.name);return true;
+    }catch(e){row.dataset.active="false";if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Paused. Confirmed parts are saved; resume will continue from them.";taskUpdate(id,"paused","Backblaze upload paused; confirmed parts retained",bar.value);cancel.textContent="Paused";cancel.disabled=true;}else{label.textContent="Paused: "+e.message;cancel.remove();taskUpdate(id,"paused","Backblaze recovery/upload issue: "+e.message,bar.value);}return false;}
   }
   async function uploadGoogleFile(f,relative,index,total){
-    const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+" · Google Drive</strong><div class='mc-upload-state'>Preparing resumable upload…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Cancel upload</button>";$("mc-queue").appendChild(row);
-    const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),id="google|"+fileId(f),account=$("mc-google-account")?.value||"";saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Chunked Google Drive upload",progress:0});cancel.addEventListener("click",()=>controller.abort());
-    try{if(!account)throw Error("Connect a Google Drive account and select it before uploading.");
-      const start=await api("/api/providers/google/upload-start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({connectionId:account,name:f.name,relative,size:f.size,mime:mimeOf(f)})});
-      let offset=0,fileData=null;while(offset<f.size){const end=Math.min(f.size,offset+CLOUD_CHUNK),blob=f.slice(offset,end);let attempt=0;while(true){try{const r=await uploadXhr(start.session,"PUT",{"Content-Type":mimeOf(f),"Content-Range":"bytes "+offset+"-"+(end-1)+"/"+f.size},blob,controller.signal);if(r.status===308){const range=(r.headers.match(/(?:^|\r?\n)range:\s*bytes=0-(\d+)/i)||[])[1];offset=range?Number(range)+1:end;break;}if(r.status===200||r.status===201){fileData=JSON.parse(r.text||"{}");offset=end;break;}throw Error("Google Drive chunk upload failed ("+r.status+"): "+r.text.slice(0,180));}catch(e){if(controller.signal.aborted)throw e;if(++attempt>=3)throw e;await new Promise(r=>setTimeout(r,800*attempt));}}
-        bar.value=offset/f.size*100;label.textContent="Uploading · file "+(index+1)+"/"+total+" · "+sizeText(offset)+" of "+sizeText(f.size);taskUpdate(id,"uploading","Google Drive resumable upload",bar.value);
+    const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+" · Google Drive</strong><div class='mc-upload-state'>Recovering resumable upload…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Pause upload</button>";$("mc-queue").appendChild(row);
+    const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),id="google|"+fileId(f),states=getStates();let st=states[id]||null,account=$("mc-google-account")?.value||"";
+    saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Recovering Google Drive resumable session",progress:Number(getTasks()[id]?.progress)||0});cancel.addEventListener("click",()=>controller.abort());
+    try{
+      if(!st?.session){
+        if(!account)throw Error("Connect a Google Drive account and select it before uploading.");
+        const started=await api("/api/providers/google/upload-start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({connectionId:account,name:f.name,relative,size:f.size,mime:mimeOf(f)})});
+        st={session:started.session,connectionId:started.connectionId||account,account:started.account||"",parts:started.parts||[],size:f.size,lastModified:f.lastModified,relative,mime:mimeOf(f),offset:0};states[id]=st;setStates(states);
       }
-      if(!fileData)throw Error("Google Drive did not return the completed file record.");const result=await api("/api/providers/google/upload-finish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({connectionId:account,file:fileData,name:f.name,parts:start.parts,size:f.size,mime:mimeOf(f)})});
-      label.textContent="✓ Complete — uploaded to Google Drive ("+result.account+")";bar.value=100;bar.hidden=true;row.classList.add("mc-queue-complete");row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Uploaded to Google Drive successfully",100);transferNotice("Upload complete",f.name);return true;
-    }catch(e){row.dataset.active="false";if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled.";taskUpdate(id,"cancelled","Google Drive upload cancelled",bar.value);cancel.textContent="Cancelled";cancel.disabled=true;}else{label.textContent="Paused: "+e.message;cancel.remove();taskUpdate(id,"paused","Google Drive upload failed: "+e.message,bar.value);}return false;}
+      if(Number(st.size)!==f.size||Number(st.lastModified)!==f.lastModified)throw Error("This is not the same original file. The saved upload was not changed.");
+      if(st.connectionId&&$("mc-google-account"))$("mc-google-account").value=st.connectionId;
+      const recovered=await api("/api/providers/google/upload-status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session:st.session,size:f.size})});
+      if(recovered.expired){delete states[id];setStates(states);throw Error("Google Drive's saved upload session has expired. A new session is required; the previous session cannot be resumed.");}
+      let offset=Number(recovered.offset)||0,fileData=recovered.file||null;bar.value=offset/f.size*100;label.textContent="Resuming from "+sizeText(offset)+" of "+sizeText(f.size);st.offset=offset;states[id]=st;setStates(states);
+      while(offset<f.size){if(controller.signal.aborted)throw new DOMException("Upload paused","AbortError");const end=Math.min(f.size,offset+CLOUD_CHUNK),blob=f.slice(offset,end);let attempt=0,advanced=false;
+        while(!advanced){try{const r=await uploadXhr(st.session,"PUT",{"Content-Type":mimeOf(f),"Content-Range":"bytes "+offset+"-"+(end-1)+"/"+f.size},blob,controller.signal);
+          if(r.status===308){const range=(r.headers.match(/(?:^|\\r?\\n)range:\\s*bytes=0-(\\d+)/i)||[])[1];const confirmed=range?Number(range)+1:end;offset=Math.max(offset,confirmed);advanced=true;}
+          else if(r.status===200||r.status===201){fileData=JSON.parse(r.text||"{}");offset=f.size;advanced=true;}
+          else throw Error("Google Drive chunk upload failed ("+r.status+"): "+r.text.slice(0,180));
+        }catch(e){if(controller.signal.aborted)throw e;if(++attempt>=3)throw e;const check=await api("/api/providers/google/upload-status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session:st.session,size:f.size})});if(check.expired)throw Error("Google Drive upload session expired.");if(check.status===200||check.status===201){fileData=check.file;offset=f.size;advanced=true;}else{offset=Number(check.offset)||0;await new Promise(r=>setTimeout(r,700*attempt));}}
+        }
+        st.offset=offset;states[id]=st;setStates(states);bar.value=offset/f.size*100;label.textContent="Uploading · "+sizeText(offset)+" of "+sizeText(f.size);taskUpdate(id,"uploading","Google Drive resumable upload · server offset saved",bar.value);
+      }
+      if(!fileData){const check=await api("/api/providers/google/upload-status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({session:st.session,size:f.size})});fileData=check.file;}
+      if(!fileData)throw Error("Google Drive did not confirm the completed upload.");const result=await api("/api/providers/google/upload-finish",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({connectionId:st.connectionId,file:fileData,name:f.name,parts:st.parts||[],size:f.size,mime:mimeOf(f)})});
+      delete states[id];setStates(states);label.textContent="✓ Complete — uploaded to Google Drive ("+result.account+")";bar.value=100;bar.hidden=true;row.classList.add("mc-queue-complete");row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Uploaded to Google Drive successfully",100);transferNotice("Upload complete",f.name);return true;
+    }catch(e){row.dataset.active="false";if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Paused. Server-confirmed progress is saved; resume will continue from that offset.";taskUpdate(id,"paused","Google Drive upload paused; server offset retained",bar.value);cancel.textContent="Paused";cancel.disabled=true;}else{label.textContent="Paused: "+e.message;cancel.remove();taskUpdate(id,"paused","Google Drive recovery/upload issue: "+e.message,bar.value);}return false;}
   }
   async function uploadSelection(input){
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
@@ -582,7 +609,7 @@
   }
   $("mc-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{createClient();const r=await db.auth.signInWithPassword({email:$("mc-email").value.trim(),password:$("mc-password").value});if(r.error)throw r.error;user=r.data.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;recoverTransferTasks();renderTransfers();await refresh();}catch(err){$("mc-login-message").textContent=err.message;}finally{b.disabled=false;}});
   window.addEventListener("beforeunload",e=>{if(document.querySelector('.mc-queue-item[data-active="true"]')){e.preventDefault();e.returnValue="Transfers may stop if you leave this page.";return e.returnValue;}});
-  $("mc-files").addEventListener("change",e=>{const resume=e.currentTarget.dataset.resumeId;delete e.currentTarget.dataset.resumeId;if(resume){const resumeKey=resume.startsWith("supabase|")?resume.slice(9):resume;const f=Array.from(e.currentTarget.files||[]).find(x=>fileId(x)===resumeKey);if(!f){say("Select the exact same original file (same name, size and modified date) to resume.",true);e.currentTarget.value="";return;}}uploadSelection(e.currentTarget);});$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
+  $("mc-files").addEventListener("change",e=>{const resume=e.currentTarget.dataset.resumeId;delete e.currentTarget.dataset.resumeId;if(resume){const resumeKey=resume.includes("|")?resume.slice(resume.indexOf("|")+1):resume;const f=Array.from(e.currentTarget.files||[]).find(x=>fileId(x)===resumeKey);if(!f){say("Select the exact same original file (same name, size and modified date) to resume.",true);e.currentTarget.value="";return;}const provider=resume.split("|",1)[0];$("mc-storage-provider").value=provider==="supabase"?"supabase":provider==="backblaze"?"backblaze_b2":provider==="google"?"google_drive":"r2";const saved=getStates()[resume];if(provider==="google"&&saved?.connectionId&&$("mc-google-account"))$("mc-google-account").value=saved.connectionId;}uploadSelection(e.currentTarget);});$("mc-folder").addEventListener("change",e=>uploadSelection(e.currentTarget));
   $("mc-search").addEventListener("input",render);
   $("mc-sort").addEventListener("change",render);
   $("mc-list-view").addEventListener("click",()=>{viewMode="list";$("mc-list-view").classList.add("active");$("mc-grid-view").classList.remove("active");render();});
@@ -606,18 +633,13 @@
     }
     const cached=liveFiles.get(id);
     if(cached){
-      const provider=id.startsWith("supabase|")?"supabase":"r2";
-      $("mc-storage-provider").value=provider;
-      $("mc-queue").hidden=false;
-      say("Continuing "+cached.file.name+" from its last saved upload part…");
-      const ok=provider==="supabase"
-        ?await uploadSupabaseFile(cached.file,cached.relative,0,1)
-        :await uploadFile(cached.file,cached.relative,0,1);
-      say(ok?"Upload resumed and completed successfully.":"Upload paused or failed. You can try Resume again.",!ok);
-      await refresh();renderTransfers();
-      return;
+      const provider=id.split("|",1)[0],destination=provider==="supabase"?"supabase":provider==="backblaze"?"backblaze_b2":provider==="google"?"google_drive":"r2";
+      $("mc-storage-provider").value=destination;$("mc-queue").hidden=false;
+      say("Recovering "+cached.file.name+" from the cloud-confirmed upload position…");
+      const ok=provider==="supabase"?await uploadSupabaseFile(cached.file,cached.relative,0,1):provider==="backblaze"?await uploadBackblazeFile(cached.file,cached.relative,0,1):provider==="google"?await uploadGoogleFile(cached.file,cached.relative,0,1):await uploadFile(cached.file,cached.relative,0,1);
+      say(ok?"Upload resumed and completed successfully.":"Upload paused or failed. You can try Resume again.",!ok);await refresh();renderTransfers();return;
     }
-    const picker=$("mc-files");if(id.startsWith("supabase|"))$("mc-storage-provider").value="supabase";picker.dataset.resumeId=id;picker.click();
+    const picker=$("mc-files");const provider=id.split("|",1)[0];$("mc-storage-provider").value=provider==="supabase"?"supabase":provider==="backblaze"?"backblaze_b2":provider==="google"?"google_drive":"r2";const saved=getStates()[id];if(provider==="google"&&saved?.connectionId&&$("mc-google-account"))$("mc-google-account").value=saved.connectionId;picker.dataset.resumeId=id;picker.click();
     } catch(err) { say("Transfer action failed: "+(err.message||err),true); }
     finally { b.disabled=false; }
   });

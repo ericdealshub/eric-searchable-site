@@ -754,3 +754,42 @@ html body main .hero#home .hero-actions > a.btn.btn-primary span::after{
  fill:#fff!important;
  stroke:#fff!important;
 }
+
+
+/* UNIVERSAL CONTROL CONTRAST — final shared rule for every page and theme. */
+html[data-site-theme="light"] body :is(button,a[role="button"],[role="button"],.btn,.button,.chip,.tab,.outline,input[type="button"],input[type="submit"],input[type="reset"]){
+ background:#e2e3df!important;background-image:none!important;color:#303640!important;-webkit-text-fill-color:#303640!important;border-color:#c3c6c0!important;text-shadow:none!important;opacity:1;
+}
+html[data-site-theme="dark"] body :is(button,a[role="button"],[role="button"],.btn,.button,.chip,.tab,.outline,input[type="button"],input[type="submit"],input[type="reset"]){
+ background:#293b56!important;background-image:none!important;color:#f7f9ff!important;-webkit-text-fill-color:#f7f9ff!important;border-color:#607794!important;text-shadow:none!important;opacity:1;
+}
+/* Primary actions always use a contrasting blue surface. */
+html[data-site-theme] body :is(.btn-primary,.primary,.mc-primary,.poster-play,a.btn-primary,a.primary,button[type="submit"],input[type="submit"]){
+ background:#365b91!important;background-image:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border:1px solid #7898c5!important;
+}
+html[data-site-theme] body :is(.btn-primary,.primary,.mc-primary,.poster-play,a.btn-primary,a.primary,button[type="submit"],input[type="submit"]) *{
+ color:#fff!important;-webkit-text-fill-color:#fff!important;fill:#fff!important;stroke:#fff!important;
+}
+/* Destructive actions always use white text on a dark red surface. */
+html[data-site-theme] body :is(.danger,.mc-danger,.btn-danger,button.danger,button.mc-danger){
+ background:#74384a!important;background-image:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#b66a7e!important;
+}
+html[data-site-theme] body :is(.danger,.mc-danger,.btn-danger,button.danger,button.mc-danger) *{
+ color:#fff!important;-webkit-text-fill-color:#fff!important;fill:#fff!important;stroke:#fff!important;
+}
+/* Nested labels and icons inherit the control's readable foreground. */
+html[data-site-theme] body :is(button,a[role="button"],[role="button"],.btn,.button,.chip,.tab,.outline) :is(span,b,strong,small,i,em){
+ color:inherit!important;-webkit-text-fill-color:currentColor!important;
+}
+html[data-site-theme] body :is(button,a[role="button"],[role="button],.btn,.button):disabled,
+html[data-site-theme] body :is(button,a[role="button"],[role="button],.btn,.button)[aria-disabled="true"]{
+ background:#68758a!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#8995a8!important;opacity:.9;
+}
+html[data-site-theme] body :is(button,a[role="button"],[role="button],.btn,.button):focus-visible{
+ outline:3px solid var(--hub-focus,#8298d2)!important;outline-offset:3px!important;
+}
+/* Homepage hero action is intentionally black with white text in both themes. */
+html body .hero#home .hero-actions>a.btn.btn-primary,
+html body .hero#home .hero-actions>a.btn.btn-primary *{
+ background:#000!important;background-image:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#000!important;
+}

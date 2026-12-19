@@ -180,7 +180,7 @@ export default {async fetch(request,env){
    let stage="request_validation",connection=null,file=null;
    async function capture(result){
     if(connection?.id){
-     const base=env.SUPABASE_URL.replace(/\\/$/,"");
+     const base=env.SUPABASE_URL.endsWith("/")?env.SUPABASE_URL.slice(0,-1):env.SUPABASE_URL;
      const safe={captured_at:new Date().toISOString(),stage:result.stage||stage,status:result.status||null,message:String(result.message||"").slice(0,500),fileName:result.fileName||file?.name||null,googleMime:result.googleMime||null,contentType:result.contentType||null,contentRange:result.contentRange||null};
      await fetch(base+"/rest/v1/hub_storage_connections?id=eq."+encodeURIComponent(connection.id),{method:"PATCH",headers:{...sbHeaders(env),Prefer:"return=minimal"},body:JSON.stringify({last_error:"PLAYBACK_DIAGNOSTIC "+JSON.stringify(safe),updated_at:new Date().toISOString()})}).catch(()=>{});
     }

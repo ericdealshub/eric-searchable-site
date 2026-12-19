@@ -124,10 +124,11 @@
     p.querySelectorAll("iframe,img").forEach(el=>{try{el.src="about:blank";}catch{}});
     p.innerHTML="";
     p.hidden=true;
+    document.body.classList.remove("mc-viewer-open");
   }
   async function openFile(f,download,fromQueue=false){
     if(!download&&!fromQueue)buildPlaybackQueue(f);
-    if(!download){const preview=$("mc-player");preview.hidden=false;preview.innerHTML="<p class='mc-empty'>Preparing secure preview for "+esc(f.name)+"…</p>";preview.scrollIntoView({behavior:"smooth",block:"center"});}
+    if(!download){const preview=$("mc-player");document.body.classList.add("mc-viewer-open");preview.hidden=false;preview.innerHTML="<p class='mc-empty'>Preparing secure preview for "+esc(f.name)+"…</p>";preview.scrollIntoView({behavior:"smooth",block:"center"});}
     let url;
     try{
       url=await getUrl(f);

@@ -284,7 +284,7 @@
       xhr.send();
     });
   }
-  function optimalPartSize(){const memory=Number(navigator.deviceMemory)||4,down=Number(navigator.connection?.downlink)||0;return memory<=4||(down>0&&down<5)?8*1024*1024:16*1024*1024;}
+  function optimalPartSize(){const memory=Number(navigator.deviceMemory)||4,down=Number(navigator.connection?.downlink)||0;return memory<=4||(down>0&&down<5)?16*1024*1024:32*1024*1024;}
   async function uploadFile(f,relative,index,total){
     const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Preparing…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Cancel upload</button>";$("mc-queue").appendChild(row);
     const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),states=getStates(),id=fileId(f);let st=states[id];

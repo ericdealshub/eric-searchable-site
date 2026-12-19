@@ -135,15 +135,26 @@ export default {async fetch(request,env){
    const access=await googleAccess(env,connection),native=!!file.provider_metadata?.native;
    stage="google_file_request";
    const target=native?"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"/export?mimeType=application/pdf":"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"?alt=media&supportsAllDrives=true";
-   const headers={Authorization:"Bearer "+access};if(!native&&request.headers.has("Range"))headers.Range=request.headers.get("Range");
-   const upstream=await fetch(target,{headers});
+   const rangeHeader=!native?request.headers.get("Range"):null;
+   const headers={Authorization:"Bearer "+access};if(rangeHeader)headers.Range=rangeHeader;
+   // Google Drive can redirect media downloads to a temporary googleusercontent URL.
+   // Follow that redirect ourselves so the browser's byte Range header is retained.
+   let upstream=await fetch(target,{headers,redirect:"manual"});
+   if(upstream.status>=300&&upstream.status<400){
+    const location=upstream.headers.get("Location");
+    if(!location)throw Error("Google Drive redirected the media request without a download URL.");
+    const redirectedHeaders={};if(rangeHeader)redirectedHeaders.Range=rangeHeader;
+    upstream=await fetch(new URL(location,target).toString(),{headers:redirectedHeaders,redirect:"follow"});
+   }
    if(!upstream.ok){
     const raw=await upstream.text().catch(()=>"");
     let message=raw;try{const problem=JSON.parse(raw);message=problem.error?.message||raw;}catch{}
     return new Response("google_file_request: HTTP "+upstream.status+" — "+(message||"Google Drive rejected the file request."),{status:upstream.status,headers:errHeaders});
    }
    const h=new Headers({"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length,Content-Range,Accept-Ranges","Cache-Control":"private, no-store","Content-Type":native?"application/pdf":(upstream.headers.get("Content-Type")||file.mime_type||"application/octet-stream"),"Content-Disposition":url.searchParams.get("download")==="1"?"attachment":"inline"});
-   for(const key of ["Content-Length","Content-Range","Accept-Ranges"])if(upstream.headers.has(key))h.set(key,upstream.headers.get(key));
+   for(const key of ["Content-Length","Content-Range"])if(upstream.headers.has(key))h.set(key,upstream.headers.get(key));
+   if(upstream.headers.has("Accept-Ranges"))h.set("Accept-Ranges",upstream.headers.get("Accept-Ranges"));
+   else if(upstream.status===206&&upstream.headers.has("Content-Range"))h.set("Accept-Ranges","bytes");
    return new Response(upstream.body,{status:upstream.status,headers:h});
   }catch(e){return new Response(stage+": "+(e.message||"Google Drive file unavailable."),{status:400,headers:errHeaders});}
  }

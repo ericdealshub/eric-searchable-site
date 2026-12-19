@@ -383,7 +383,7 @@ export default {async fetch(request,env){
    if(used+size>quota)return json({error:"Free storage allowance reached. Delete files or increase the storage budget.",used,quota},413,allowed);
    const key=uid+"/"+crypto.randomUUID(),mime=String(b.mimeType||"application/octet-stream").slice(0,160);
    const up=await env.MEDIA_BUCKET.createMultipartUpload(key,{httpMetadata:{contentType:mime}});
-   const partSize=Math.max(Number(env.UPLOAD_PART_BYTES||DEFAULT_PART),Math.ceil(size/10000));
+   const requested=Number(b.requestedPartSize)||Number(env.UPLOAD_PART_BYTES||DEFAULT_PART),partSize=Math.max(8*1024*1024,Math.min(32*1024*1024,requested,Math.ceil(size/10000)||32*1024*1024));
    return json({key,uploadId:up.uploadId,partSize,used,quota},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/part"){

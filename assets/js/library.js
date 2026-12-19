@@ -1,6 +1,6 @@
 (() => {
  const $=id=>document.getElementById(id),cfg=window.HUB_CONFIG||{},BUCKET="media-corner-private";
- let db,user,files=[],active=null,currentFolder="",urls=new Map(),urlExpiry=new Map(),pdfDoc=null,pdfPage=1,pdfScale=1,pdfFitScale=1,pdfRendering=false,pdfFocusMode=false,pdfPinchStart=null,pdfPinchCurrent=null,pdfTouchStart=null,pdfPageObserver=null,epubBook=null,officeViewUrl='';
+ let db,user,files=[],active=null,currentFolder="",playbackQueue=[],playbackIndex=-1,urls=new Map(),urlExpiry=new Map(),pdfDoc=null,pdfPage=1,pdfScale=1,pdfFitScale=1,pdfRendering=false,pdfFocusMode=false,pdfPinchStart=null,pdfPinchCurrent=null,pdfTouchStart=null,pdfPageObserver=null,epubBook=null,officeViewUrl='';
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
  const size=n=>{if(!n)return"0 B";const u=["B","KB","MB","GB"];let i=0;while(n>=1024&&i<3){n/=1024;i++;}return n.toFixed(i?1:0)+" "+u[i];};
  function storage(){return{getItem:async k=>localStorage.getItem(k)||sessionStorage.getItem(k),setItem:async(k,v)=>{localStorage.setItem(k,v);sessionStorage.setItem(k,v);},removeItem:async k=>{localStorage.removeItem(k);sessionStorage.removeItem(k);}}}
@@ -10,9 +10,38 @@
  function mime(f){if(f.mime_type&&f.mime_type!=="application/octet-stream")return f.mime_type;const ext=f.name.split(".").pop().toLowerCase(),m={mp4:"video/mp4",m4v:"video/x-m4v",mov:"video/quicktime",webm:"video/webm",mkv:"video/x-matroska",avi:"video/x-msvideo",wmv:"video/x-ms-wmv",flv:"video/x-flv",mpeg:"video/mpeg",mpg:"video/mpeg",ogv:"video/ogg",mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",wav:"audio/wav",ogg:"audio/ogg",flac:"audio/flac",opus:"audio/opus",pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",rtf:"application/rtf",txt:"text/plain",md:"text/markdown",epub:"application/epub+zip",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",pdf:"application/pdf"};return m[ext]||f.mime_type||"application/octet-stream";}
  function isGoogleFile(f){return f.storage_provider==="google_drive"||Boolean(f.external_file_id&&f.provider_connection_id);}
  function isMetadataFile(f){return String(f.folder_path||"").split("/").some(part=>part.toLowerCase()==="_vti_cnf");}
+
+ function buildPlaybackQueue(f,source){
+  const kind=mime(f).split("/")[0];
+  if(kind!=="audio"&&kind!=="video"){playbackQueue=[f];playbackIndex=0;return;}
+  let pool=files.filter(x=>mime(x).startsWith(kind+"/")&&!isMetadataFile(x));
+  if(source==="music-list")pool=files.filter(x=>mime(x).startsWith("audio/"));
+  else if(source==="movie-grid")pool=files.filter(x=>mime(x).startsWith("video/"));
+  else if(source==="all-grid"){
+   const q=$("lib-search").value.trim().toLowerCase(),filter=$("lib-filter").value;
+   pool=files.filter(x=>!isMetadataFile(x)&&(!currentFolder||(x.folder_path||"")===currentFolder||(x.folder_path||"").startsWith(currentFolder+"/"))&&(filter==="all"||(filter==="document"?isDocument(x):mime(x).startsWith(filter+"/")))&&x.name.toLowerCase().includes(q)&&mime(x).startsWith(kind+"/"));
+  }
+  if(!pool.some(x=>String(x.id)===String(f.id)))pool.unshift(f);
+  playbackQueue=pool;playbackIndex=pool.findIndex(x=>String(x.id)===String(f.id));
+ }
+ function queueBar(){
+  if(!active||!["audio","video"].includes(mime(active).split("/")[0]))return "";
+  const prev=playbackQueue[playbackIndex-1],next=playbackQueue[playbackIndex+1];
+  return '<div class="hub-play-queue" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;margin-bottom:12px;background:#17243a;border:1px solid #344765;border-radius:12px;font-size:11px"><button type="button" data-queue-step="-1" '+(!prev?"disabled":"")+' style="padding:8px">⏮ Previous</button><span style="flex:1;text-align:center;overflow-wrap:anywhere">QUEUE '+(playbackIndex+1)+' / '+playbackQueue.length+(next?' · Up next: '+esc(next.name):' · End of queue')+'</span><button type="button" data-queue-step="1" '+(!next?"disabled":"")+' style="padding:8px">Next ⏭</button></div>';
+ }
+ async function stepQueue(direction){
+  const index=playbackIndex+direction;if(index<0||index>=playbackQueue.length)return;
+  playbackIndex=index;await play(playbackQueue[index],null,true);
+ }
+ function mountQueue(){
+  const stage=$("player-stage"),bar=queueBar();if(!bar)return;
+  stage.insertAdjacentHTML("afterbegin",bar);
+  const media=stage.querySelector("video,audio");
+  if(media)media.addEventListener("ended",()=>stepQueue(1),{once:true});
+ }
  async function providerApi(path,body){const jwt=await token(),base=String(cfg.MEDIA_API_URL||"").replace(/\/$/,"");if(!base)throw Error("Media Corner service URL is not configured.");const r=await fetch(base+path,{method:"POST",headers:{Authorization:"Bearer "+jwt,"Content-Type":"application/json"},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Media service request failed ("+r.status+").");return d;}
  function googleOpenUrl(f){return "https://drive.google.com/file/d/"+encodeURIComponent(f.external_file_id)+"/view";}
- function showGoogleFallback(f,message){const stage=$("player-stage"),preview="https://drive.google.com/file/d/"+encodeURIComponent(f.external_file_id)+"/preview";stage.innerHTML='<div class="document-tools"><strong>'+esc(f.name)+'</strong><a href="'+esc(googleOpenUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original in Google Drive ↗</a></div><p class="status">'+esc(message||"Media Corner could not stream this file. Trying Google Drive's own player below.")+'</p><iframe title="'+esc(f.name)+'" src="'+esc(preview)+'" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="width:100%;min-height:55vh;border:0;background:#111"></iframe><p class="status">If this format is not supported in the embedded player, use “Open original in Google Drive”. The file stays in your Google Drive.</p>';}
+ function showGoogleFallback(f,message){const stage=$("player-stage"),preview="https://drive.google.com/file/d/"+encodeURIComponent(f.external_file_id)+"/preview";stage.innerHTML=queueBar()+'<div class="document-tools"><strong>'+esc(f.name)+'</strong><a href="'+esc(googleOpenUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original in Google Drive ↗</a></div><p class="status">'+esc(message||"Media Corner could not stream this file. Trying Google Drive's own player below.")+'</p><iframe title="'+esc(f.name)+'" src="'+esc(preview)+'" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="width:100%;min-height:55vh;border:0;background:#111"></iframe><p class="status">If this format is not supported in the embedded player, use “Open original in Google Drive”. The file stays in your Google Drive.</p>';}
  async function mediaUrl(f){const key=String(f.id);if(isGoogleFile(f)){const d=await providerApi("/api/providers/google/url",{recordId:f.id});if(!d.url)throw Error("Google Drive did not return a playback URL.");return d.url;}if(urls.has(key)&&(urlExpiry.get(key)||0)>Date.now())return urls.get(key);let url,ttl;if(f.storage_provider==="supabase"){const r=await db.storage.from(BUCKET).createSignedUrl(f.object_key,3600);if(r.error)throw r.error;url=r.data.signedUrl;ttl=50*60*1000;}else{const jwt=await token(),r=await fetch(String(cfg.MEDIA_API_URL||"").replace(/\/$/,"")+"/api/download-token",{method:"POST",headers:{Authorization:"Bearer "+jwt,"Content-Type":"application/json"},body:JSON.stringify({key:f.object_key})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Could not open this file.");url=d.url;ttl=23*60*60*1000;}urls.set(key,url);urlExpiry.set(key,Date.now()+ttl);return url;}
  function isDocument(f){const m=mime(f),ext=f.name.split(".").pop().toLowerCase();return m==="application/pdf"||m.startsWith("text/")||/^(doc|docx|rtf|epub|ppt|pptx|xls|xlsx|odt|ods)$/.test(ext);}
  function icon(f){const m=mime(f);return m.startsWith("video/")?"▶":m.startsWith("audio/")?"♫":m.startsWith("image/")?"▧":isDocument(f)?"▤":"↗";}
@@ -96,7 +125,8 @@
    targets.forEach(el=>observer.observe(el));
   }else targets.slice(0,6).forEach(load);
  }
- async function play(f){
+ async function play(f,source="recent-row",fromQueue=false){
+  if(!fromQueue)buildPlaybackQueue(f,source);
   try{
    active=f;$("player-title").textContent=f.name;$("player-detail").textContent=mime(f)+" · "+size(Number(f.size_bytes));
    $("player-stage").innerHTML='<p class="status">Preparing secure media…</p>';$("player-modal").hidden=false;
@@ -112,6 +142,7 @@
    else $("player-stage").innerHTML='<a class="primary" href="'+esc(url)+'" target="_blank" rel="noopener">Open or download this file</a>';
   }catch(e){$("player-stage").innerHTML='<p class="status">'+esc(e.message||"Unable to open this file.")+'</p>';}
   if(isGoogleFile(f)){const stage=$("player-stage");stage.querySelectorAll("video,audio,img").forEach(el=>el.addEventListener("error",()=>showGoogleFallback(f,"The Media Corner player could not decode or load this file. Use Google's embedded player or open the original in Google Drive."),{once:true}));}
+  mountQueue();
  }
  async function loadScript(src,test){
   if(test())return;
@@ -246,9 +277,9 @@
   const home=e.target.closest("[data-library-home]");if(home){currentFolder="";renderAll();return;}
   const crumb=e.target.closest("[data-library-crumb]");if(crumb){currentFolder=crumb.dataset.libraryCrumb||"";renderAll();return;}
   const dir=e.target.closest("[data-library-folder]");if(dir){currentFolder=dir.dataset.libraryFolder||"";renderAll();return;}
-  const p=e.target.closest("[data-play]");if(p&&p.id!=="hero-play"){const f=files.find(x=>String(x.id)===p.dataset.play);if(f)play(f);}
+  const p=e.target.closest("[data-play]");if(p&&p.id!=="hero-play"){const f=files.find(x=>String(x.id)===p.dataset.play);if(f)play(f,p.closest("#recent-row,#movie-grid,#music-list,#document-grid,#photo-grid,#all-grid")?.id||"recent-row");}
  });
- $("hero-play").addEventListener("click",()=>{const f=files.find(x=>String(x.id)===$("hero-play").dataset.play);if(f)play(f);});
+ $("hero-play").addEventListener("click",()=>{const f=files.find(x=>String(x.id)===$("hero-play").dataset.play);if(f)play(f,"recent-row");});
 
  let playerAudioContext=null,playerAudioSource=null,playerGain=null,playerCompressor=null,gestureStart=null,gestureMovedAt=0;
  function setVideoBrightness(value){
@@ -298,6 +329,7 @@
  }
 
  $("player-stage").addEventListener("click",e=>{
+  const q=e.target.closest("[data-queue-step]");if(q){stepQueue(Number(q.dataset.queueStep));return;}
   const media=$("player-stage").querySelector("video,audio");
   const pdfCanvas=e.target.closest("#pdf-pages canvas[data-page]");
   if(pdfCanvas&&pdfDoc){pdfPage=Number(pdfCanvas.dataset.page)||1;pdfFocusMode=true;$("player-stage").classList.add("pdf-reading-mode");$("pdf-pages").querySelectorAll("canvas[data-page]").forEach(c=>c.classList.toggle("is-active",c===pdfCanvas));const exit=$("[data-pdf-exit-fullscreen]");if(exit)exit.hidden=false;$("doc-page-label").textContent="Page "+pdfPage+" of "+pdfDoc.numPages;if(!pdfRendering){pdfRendering=true;fitFocusedPdfPage().catch(err=>{$("pdf-pages").dataset.error=err.message||"Could not open this page.";}).finally(()=>pdfRendering=false);}}
@@ -433,7 +465,7 @@
   if(e.target.matches("[data-video-ratio]")){const box=$("player-stage").querySelector(".video-viewport");if(box){box.style.aspectRatio=e.target.value==="auto"?"":e.target.value;box.style.height=e.target.value==="auto"?"100%":"auto";box.style.flex=e.target.value==="auto"?"1 1 auto":"0 1 auto";}}
  });
  $("player-stage").addEventListener("change",e=>{if(e.target.matches("[data-rate]")){const m=$("player-stage").querySelector("video,audio");if(m)m.playbackRate=Number(e.target.value);}});
- $("player-close").addEventListener("click",()=>{$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});closePlayerAudio();$("player-stage").innerHTML="";if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});pdfDoc=null;pdfRendering=false;pdfPage=1;pdfScale=1;pdfFitScale=1;pdfFocusMode=false;pdfPinchStart=null;pdfPinchCurrent=null;pdfTouchStart=null;if(pdfGestureFrame)cancelAnimationFrame(pdfGestureFrame);pdfGestureFrame=0;$("player-stage").classList.remove("pdf-focus-mode","pdf-reading-mode","pdf-fullscreen-fallback");officeViewUrl="";if(epubBook){try{epubBook.destroy();}catch(_){ }epubBook=null;}window.__hubEpubRendition=null;$("player-modal").hidden=true;});
+ $("player-close").addEventListener("click",()=>{playbackQueue=[];playbackIndex=-1;$("player-stage").querySelectorAll("video,audio").forEach(x=>{x.pause();x.removeAttribute("src");x.load();});closePlayerAudio();$("player-stage").innerHTML="";if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});pdfDoc=null;pdfRendering=false;pdfPage=1;pdfScale=1;pdfFitScale=1;pdfFocusMode=false;pdfPinchStart=null;pdfPinchCurrent=null;pdfTouchStart=null;if(pdfGestureFrame)cancelAnimationFrame(pdfGestureFrame);pdfGestureFrame=0;$("player-stage").classList.remove("pdf-focus-mode","pdf-reading-mode","pdf-fullscreen-fallback");officeViewUrl="";if(epubBook){try{epubBook.destroy();}catch(_){ }epubBook=null;}window.__hubEpubRendition=null;$("player-modal").hidden=true;});
  $("player-modal").addEventListener("click",e=>{if(e.target===$("player-modal"))$("player-close").click();});
  async function init(){try{const c=client(),r=await c.auth.getSession();if(r.data.session)await enter(r.data.session.user);c.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"&&!session){$("lib-app").hidden=true;$("lib-login").hidden=false;$("lib-signout").hidden=true;}});}catch(e){$("lib-login-message").textContent=e.message||"Unable to load library.";}}
  init();

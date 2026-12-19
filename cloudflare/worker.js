@@ -276,9 +276,15 @@ export default {async fetch(request,env){
   if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/upload-resume"){
    const b=await request.json(),fileId=String(b.fileId||"");if(!fileId)throw Error("Missing Backblaze upload ID.");
    const connections=await getBackblazeConnection(env,uid);if(!connections.length)throw Error("Connect your Backblaze B2 bucket first.");
-   const auth=await backblazeAuthorize(env),listed=await fetch(auth.apiUrl+"/b2api/v2/b2_list_parts",{method:"POST",headers:{Authorization:auth.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({fileId,maxPartCount:10000})}),data=await listed.json().catch(()=>({}));
-   if(!listed.ok)throw Error(data.message||"Could not recover the Backblaze upload session.");
-   return json({fileId,parts:(data.parts||[]).map(p=>({partNumber:p.partNumber,contentSha1:p.contentSha1,contentLength:p.contentLength})),nextPartNumber:data.nextPartNumber||null},200,allowed);
+   const auth=await backblazeAuthorize(env),parts=[];let startPartNumber=1;
+   do{
+    const listed=await fetch(auth.apiUrl+"/b2api/v2/b2_list_parts",{method:"POST",headers:{Authorization:auth.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({fileId,startPartNumber,maxPartCount:1000})}),data=await listed.json().catch(()=>({}));
+    if(!listed.ok)throw Error(data.message||"Could not recover the Backblaze upload session.");
+    parts.push(...(data.parts||[]));
+    if(parts.length>10000)throw Error("Backblaze returned more than 10,000 upload parts; recovery stopped safely.");
+    startPartNumber=data.nextPartNumber||null;
+   }while(startPartNumber);
+   return json({fileId,parts:parts.map(p=>({partNumber:p.partNumber,contentSha1:p.contentSha1,contentLength:p.contentLength})),nextPartNumber:null},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/upload-part"){
    const fileId=url.searchParams.get("fileId")||"",partNumber=Number(url.searchParams.get("partNumber")),sha1=url.searchParams.get("sha1")||"";

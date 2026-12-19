@@ -1,0 +1,37 @@
+/* Global display preferences */
+:root{color-scheme:dark}
+html[data-site-theme="light"]{color-scheme:light;--bg:#f4f6fa;--panel:#fff;--line:#dce2eb;--muted:#596579;--text:#182338;--white:#182338;--ink:#182338;--paper:#f7f8fb;--soft:#eef1f6}
+html[data-site-theme="light"] body{background:#f4f6fa;color:#182338}
+html[data-site-theme="light"] .lib-top,html[data-site-theme="light"] .mc-header{background:#fff;color:#182338;border-color:#dce2eb}
+html[data-site-theme="light"] .lib-brand,html[data-site-theme="light"] .mc-brand{color:#182338}
+html[data-site-theme="light"] .lib-top nav a,html[data-site-theme="light"] .mc-back{color:#475467}
+html[data-site-theme="light"] .hero{background:linear-gradient(135deg,#eef2f9,#fff 65%)}
+html[data-site-theme="light"] .hero:before{opacity:.18}
+html[data-site-theme="light"] .hero h1,html[data-site-theme="light"] .login-form h1{color:#182338}
+html[data-site-theme="light"] .content-card,html[data-site-theme="light"] .mc-login,html[data-site-theme="light"] .mc-upload-panel,html[data-site-theme="light"] .mc-files-list,html[data-site-theme="light"] .mc-file-manager,html[data-site-theme="light"] .mc-player,html[data-site-theme="light"] .admin-card,html[data-site-theme="light"] .login-panel{background:#fff;color:#182338;border-color:#dce2eb}
+html[data-site-theme="light"] .section-soft{background:#edf1f7}
+html[data-site-theme="light"] .poster-art{background:linear-gradient(140deg,#e3e9f3,#cfd8e8)}
+html[data-site-theme="light"] .track:hover,html[data-site-theme="light"] .mc-side-link.active{background:#e8edf6;color:#182338}
+html[data-site-theme="light"] .library-controls input,html[data-site-theme="light"] .library-controls select,html[data-site-theme="light"] .mc-toolbar-search,html[data-site-theme="light"] .mc-toolbar-search input,html[data-site-theme="light"] .mc-sidebar,html[data-site-theme="light"] .mc-side-storage,html[data-site-theme="light"] .mc-queue-item,html[data-site-theme="light"] input,html[data-site-theme="light"] textarea,html[data-site-theme="light"] select{background:#f7f9fc;color:#182338;border-color:#cbd5e1}
+html[data-site-theme="light"] .mc-side-link{color:#475467}
+html[data-site-theme="light"] .mc-file-info small,html[data-site-theme="light"] .mc-upload-panel p,html[data-site-theme="light"] .mc-login>p:not(.mc-kicker),html[data-site-theme="light"] .mc-subtitle{color:#596579}
+html[data-site-theme="light"] .player-modal{background:rgba(240,243,248,.98);color:#182338}
+html[data-site-theme="light"] .player-top button{background:#e4e9f1;color:#182338;border-color:#cbd5e1}
+#hub-eye-overlay{position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:#ffbd59;opacity:0;mix-blend-mode:multiply}
+html[data-eye-protection="low"] #hub-eye-overlay{opacity:.10}
+html[data-eye-protection="medium"] #hub-eye-overlay{opacity:.19}
+html[data-eye-protection="high"] #hub-eye-overlay{opacity:.29}
+#hub-display-tools{position:fixed;right:14px;bottom:14px;z-index:2147483001;font:13px/1.45 system-ui,sans-serif}
+#hub-display-toggle{border:1px solid #65738a;border-radius:999px;padding:10px 14px;background:#18243b;color:#fff;font-weight:750;box-shadow:0 5px 22px #0003}
+#hub-display-panel{position:absolute;right:0;bottom:52px;width:min(290px,calc(100vw - 28px));padding:16px;background:#fff;color:#182338;border:1px solid #d5dce7;border-radius:15px;box-shadow:0 12px 40px #0004}
+#hub-display-panel[hidden]{display:none}
+#hub-display-panel label{display:block;margin:12px 0 5px;font-weight:700}
+#hub-display-panel select{display:block;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:9px;background:#f8fafc;color:#182338}
+#hub-display-panel p{margin:12px 0 0;color:#667085;font-size:11px}
+.hub-display-heading{display:flex;justify-content:space-between;align-items:center}
+#hub-display-close{background:transparent;color:#182338;padding:0 5px;font-size:23px}
+html[data-site-theme="dark"] #hub-display-panel{background:#172235;color:#f4f7fb;border-color:#34445d}
+html[data-site-theme="dark"] #hub-display-panel select{background:#0b1424;color:#f4f7fb;border-color:#34445d}
+html[data-site-theme="dark"] #hub-display-panel p{color:#a1aabb}
+html[data-site-theme="dark"] #hub-display-close{color:#fff}
+@media(max-width:520px){#hub-display-toggle span{display:none}#hub-display-toggle{width:44px;height:44px;padding:0;font-size:20px}}

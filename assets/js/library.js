@@ -27,7 +27,12 @@
  function queueBar(){
   if(!active||!["audio","video"].includes(mime(active).split("/")[0]))return "";
   const prev=playbackQueue[playbackIndex-1],next=playbackQueue[playbackIndex+1];
-  return '<div class="hub-play-queue" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;margin-bottom:12px;background:#17243a;border:1px solid #344765;border-radius:12px;font-size:11px"><button type="button" data-queue-step="-1" '+(!prev?"disabled":"")+' style="padding:8px">⏮ Previous</button><span style="flex:1;text-align:center;overflow-wrap:anywhere">QUEUE '+(playbackIndex+1)+' / '+playbackQueue.length+(next?' · Up next: '+esc(next.name):' · End of queue')+'</span><button type="button" data-queue-step="1" '+(!next?"disabled":"")+' style="padding:8px">Next ⏭</button></div>';
+  return '<div class="hub-play-queue" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:10px;margin-bottom:12px;background:#17243a;border:1px solid #344765;border-radius:12px;font-size:11px"><button type="button" data-queue-step="-1" '+(!prev?"disabled":"")+' style="padding:8px">⏮ Previous</button><span style="flex:1;text-align:center;overflow-wrap:anywhere">QUEUE '+(playbackIndex+1)+' / '+playbackQueue.length+(next?' · Up next: '+esc(next.name):' · End of queue')+'</span><button type="button" data-queue-shuffle style="padding:8px">🔀 Shuffle</button><button type="button" data-queue-step="1" '+(!next?"disabled":"")+' style="padding:8px">Next ⏭</button></div>';
+ }
+ async function shuffleQueue(){
+  if(playbackQueue.length<2)return;
+  for(let i=playbackQueue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[playbackQueue[i],playbackQueue[j]]=[playbackQueue[j],playbackQueue[i]];}
+  playbackIndex=0;await play(playbackQueue[0],null,true);
  }
  async function stepQueue(direction){
   const index=playbackIndex+direction;if(index<0||index>=playbackQueue.length)return;
@@ -329,7 +334,7 @@
  }
 
  $("player-stage").addEventListener("click",e=>{
-  const q=e.target.closest("[data-queue-step]");if(q){stepQueue(Number(q.dataset.queueStep));return;}
+  const shuffle=e.target.closest("[data-queue-shuffle]");if(shuffle){shuffleQueue().catch(err=>toast(err.message||"Could not shuffle the queue."));return;}const q=e.target.closest("[data-queue-step]");if(q){stepQueue(Number(q.dataset.queueStep));return;}
   const media=$("player-stage").querySelector("video,audio");
   const pdfCanvas=e.target.closest("#pdf-pages canvas[data-page]");
   if(pdfCanvas&&pdfDoc){pdfPage=Number(pdfCanvas.dataset.page)||1;pdfFocusMode=true;$("player-stage").classList.add("pdf-reading-mode");$("pdf-pages").querySelectorAll("canvas[data-page]").forEach(c=>c.classList.toggle("is-active",c===pdfCanvas));const exit=$("[data-pdf-exit-fullscreen]");if(exit)exit.hidden=false;$("doc-page-label").textContent="Page "+pdfPage+" of "+pdfDoc.numPages;if(!pdfRendering){pdfRendering=true;fitFocusedPdfPage().catch(err=>{$("pdf-pages").dataset.error=err.message||"Could not open this page.";}).finally(()=>pdfRendering=false);}}

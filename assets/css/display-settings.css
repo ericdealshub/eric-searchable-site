@@ -684,3 +684,49 @@ html[data-site-theme="light"] body .hero .hero-content .hero-actions > a.btn.btn
  fill:#fff!important;
  stroke:#fff!important;
 }
+
+
+/* Global contrast rule: every black button keeps all of its content white. */
+html body :is(
+ button,a[role="button"],[role="button"],.btn,.button,
+ input[type="button"],input[type="submit"],input[type="reset"],
+ .btn-black,.black-btn,.button-black,.black-button,.is-black,.bg-black
+):is(
+ .btn-black,.black-btn,.button-black,.black-button,.is-black,.bg-black,
+ [style*="background:#000"],[style*="background: #000"],
+ [style*="background-color:#000"],[style*="background-color: #000"],
+ [style*="background:black"],[style*="background: black"],
+ [style*="background-color:black"],[style*="background-color: black"],
+ [style*="background:rgb(0,0,0)"],[style*="background: rgb(0, 0, 0)"],
+ [style*="background-color:rgb(0,0,0)"],[style*="background-color: rgb(0, 0, 0)"]
+),
+html body :is(.hero-actions a.btn-primary){
+ color:#fff!important;
+ -webkit-text-fill-color:#fff!important;
+}
+html body :is(
+ .btn-black,.black-btn,.button-black,.black-button,.is-black,.bg-black,
+ button[style*="#000"],a[role="button"][style*="#000"],
+ [role="button"][style*="#000"],.btn[style*="#000"],.button[style*="#000"],
+ button[style*="black"],a[role="button"][style*="black"],
+ [role="button"][style*="black"],.btn[style*="black"],.button[style*="black"]
+) *,
+html body :is(
+ .btn-black,.black-btn,.button-black,.black-button,.is-black,.bg-black,
+ button[style*="#000"],a[role="button"][style*="#000"],
+ [role="button"][style*="#000"],.btn[style*="#000"],.button[style*="#000"],
+ button[style*="black"],a[role="button"][style*="black"],
+ [role="button"][style*="black"],.btn[style*="black"],.button[style*="black"]
+) *::before,
+html body :is(
+ .btn-black,.black-btn,.button-black,.black-button,.is-black,.bg-black,
+ button[style*="#000"],a[role="button"][style*="#000"],
+ [role="button"][style*="#000"],.btn[style*="#000"],.button[style*="#000"],
+ button[style*="black"],a[role="button"][style*="black"],
+ [role="button"][style*="black"],.btn[style*="black"],.button[style*="black"]
+) *::after{
+ color:#fff!important;
+ -webkit-text-fill-color:#fff!important;
+ fill:#fff!important;
+ stroke:#fff!important;
+}

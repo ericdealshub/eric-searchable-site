@@ -260,3 +260,10 @@ html,body{width:100%;overflow-x:clip}
 /* Auto-hide Media Corner video controls after inactivity. */
 .mc-player .mc-playback-queue,.mc-player .mc-preview-head,.mc-player #mc-video-note,.mc-player [data-preview-download]{transition:opacity .22s ease,visibility .22s ease}
 .mc-player.mc-controls-hidden .mc-playback-queue,.mc-player.mc-controls-hidden .mc-preview-head,.mc-player.mc-controls-hidden #mc-video-note,.mc-player.mc-controls-hidden [data-preview-download]{opacity:0;visibility:hidden;pointer-events:none}
+
+/* Universal preview input affordances */
+.mc-image-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:12px 0}
+.mc-image-viewport{max-width:100%;max-height:78vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;display:flex;justify-content:center;align-items:flex-start;background:#080d17;border-radius:12px;padding:8px}
+.mc-image-viewport img{max-width:none!important;max-height:none!important;object-fit:contain;transition:transform .12s ease;cursor:grab}
+.mc-player{outline:none}
+.mc-player:focus-visible{outline:2px solid #e8c879;outline-offset:3px}

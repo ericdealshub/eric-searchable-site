@@ -81,3 +81,18 @@ html[data-eye-protection="medium"] #hub-eye-overlay{opacity:.23}
 html[data-eye-protection="high"] #hub-eye-overlay{opacity:.34}
 #hub-display-tools{padding-bottom:env(safe-area-inset-bottom)}
 #hub-display-toggle:focus-visible,#hub-display-panel button:focus-visible,#hub-display-panel select:focus-visible{outline:2px solid #e8c879;outline-offset:3px}
+
+
+/* Dark-theme text contrast repair across all site areas. */
+html[data-site-theme="dark"] body :is(h1,h2,h3,h4,h5,h6,p,span,small,strong,b,em,i,label,legend,li,dt,dd,td,th,summary,figcaption,blockquote,.empty-state,.form-message,.tiny-note,.section-note,.eyebrow,.card-meta,.resource-info,.media-caption,.dashboard-stats,.admin-action-card,.bio-editor,.entries-card,.login-panel,.login-form,.lib-login,.lib-account,.section-head,.hero-meta,.poster-card,.music-item,.document-card,.photo-card,.mc-file-info,.mc-provider-note,.mc-message,.mc-empty,.mc-transfer-heading,.mc-storage-top,.mc-footer){color:#e7edf7}
+html[data-site-theme="dark"] body :is(.muted,.tiny-note,.section-copy,.hero-copy,.card-content p,.resource-info small,.media-caption small,.admin-action-card small,.mc-subtitle,.mc-file-info small,.mc-upload-panel p,.mc-login>p,.mc-provider-note,.mc-footer,.section-note){color:#b4c0d2}
+html[data-site-theme="dark"] body a:not(.btn-primary):not(.mc-library-link):not(.text-link){color:#b9c5ff}
+html[data-site-theme="dark"] body :is(.text-link,.card-more,.download-link){color:#aebaff}
+html[data-site-theme="dark"] body :is(.btn-ghost,.btn-outline){color:#f0f4fb;border-color:#687993}
+html[data-site-theme="dark"] body :is(.gradient-text){color:transparent}
+html[data-site-theme="dark"] body :is(.content-card,.resource-item,.media-card,.login-panel,.admin-card,.entries-card,.bio-editor,.bio-paragraph-item,.login-form,.lib-login,.mc-login,.mc-upload-panel,.mc-files-list,.mc-file-manager,.mc-player,.mc-storage,.mc-transfer-manager,.mc-transfer-card,.mc-file-dialog){color:#e7edf7}
+html[data-site-theme="dark"] body :is(input,textarea,select){color:#f4f7fb!important;background:#0b1424!important;border-color:#465875!important}
+html[data-site-theme="dark"] body input::placeholder,html[data-site-theme="dark"] body textarea::placeholder{color:#9baac0!important;opacity:1}
+html[data-site-theme="dark"] body :is(.eyebrow,.mc-kicker){color:#b8adff}
+html[data-site-theme="dark"] body :is(.pulse,.live-dot,.dot){color:#9cafff}
+html[data-site-theme="dark"] body :is(.code-window,.code-window pre,.code-window span,.code-status){color:inherit}

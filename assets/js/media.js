@@ -41,14 +41,15 @@
     $("mc-files-list").innerHTML='<p class="mc-empty">Loading…</p>';
     const r=await db.from("hub_private_files").select("*").order("folder_path").order("name");
     if(r.error)throw r.error;files=r.data||[];render();
-    let r2Used=0,supabaseUsed=0;
+    let r2Used=0,supabaseUsed=0,b2Used=0;
     for(const file of files){
       const bytes=Number(file.size_bytes)||0;
       if(file.storage_provider==="supabase")supabaseUsed+=bytes;
+      else if(file.storage_provider==="backblaze_b2")b2Used+=bytes;
       else if((file.storage_provider||"r2")==="r2")r2Used+=bytes;
     }
     const quota=10*1000**3;
-    $("mc-storage-text").textContent="R2 "+sizeText(r2Used)+" · Supabase "+sizeText(supabaseUsed);
+    $("mc-storage-text").textContent="R2 "+sizeText(r2Used)+" · Supabase "+sizeText(supabaseUsed)+" · B2 "+sizeText(b2Used);
     $("mc-storage-bar").style.width=Math.min(100,r2Used/quota*100)+"%";
     $("mc-storage-note").textContent="R2: 10 GB meter · Supabase: separate plan quota.";
   }
@@ -70,7 +71,7 @@
     const dirs=Array.from(prefixes).filter(p=>p!==folder).sort();
     let html="";
     dirs.forEach(p=>{html+='<article class="mc-file mc-file-folder" data-folder-path="'+esc(p)+'"><div class="mc-file-main"><span class="mc-file-icon">📁</span><div class="mc-file-info"><strong>'+esc(p.split("/").pop())+'</strong><small>Folder · tap to open · long-press for options</small></div></div></article>';});
-    direct.forEach(f=>{const selectable=f.storage_provider!=="google_drive";html+='<article class="mc-file mc-file-entry" data-file-id="'+esc(f.id)+'">'+(selectable?'<input class="mc-select-box" type="checkbox" aria-label="Select '+esc(f.name)+'" data-select-file="'+esc(f.id)+'">':'')+'<div class="mc-file-main" data-tap-file="'+esc(f.id)+'"><span class="mc-file-icon">'+icon(mimeOf(f))+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(mimeOf(f))+' · '+sizeText(Number(f.size_bytes))+' · '+(f.storage_provider==='supabase'?'Supabase':f.storage_provider==='google_drive'?'Google Drive':f.storage_provider==='onedrive'?'OneDrive':f.storage_provider==='backblaze_b2'?'Backblaze B2':f.storage_provider==='oracle_object_storage'?'Oracle Object Storage':'R2')+(f.folder_path?' · '+esc(f.folder_path):'')+'</small><small class="mc-tap-hint">Tap to open · long-press for options</small></div></div></article>';});
+    direct.forEach(f=>{const selectable=!isExternalStorageFile(f);html+='<article class="mc-file mc-file-entry" data-file-id="'+esc(f.id)+'">'+(selectable?'<input class="mc-select-box" type="checkbox" aria-label="Select '+esc(f.name)+'" data-select-file="'+esc(f.id)+'">':'')+'<div class="mc-file-main" data-tap-file="'+esc(f.id)+'"><span class="mc-file-icon">'+icon(mimeOf(f))+'</span><div class="mc-file-info"><strong>'+esc(f.name)+'</strong><small>'+esc(mimeOf(f))+' · '+sizeText(Number(f.size_bytes))+' · '+(f.storage_provider==='supabase'?'Supabase':f.storage_provider==='google_drive'?'Google Drive':f.storage_provider==='onedrive'?'OneDrive':f.storage_provider==='backblaze_b2'?'Backblaze B2':f.storage_provider==='oracle_object_storage'?'Oracle Object Storage':'R2')+(f.folder_path?' · '+esc(f.folder_path):'')+'</small><small class="mc-tap-hint">Tap to open · long-press for options</small></div></div></article>';});
     const list=$("mc-files-list");list.classList.toggle("mc-grid-mode",viewMode==="grid");list.innerHTML=html||'<p class="mc-empty">No files or folders found here.</p>';$("mc-item-count").textContent=direct.length+" items";list.classList.toggle("mc-selecting",selectionMode);list.querySelectorAll("[data-select-file]").forEach(box=>{box.checked=selectedIds.has(box.dataset.selectFile);});$("mc-bulk-tools").hidden=!selectionMode;$("mc-selected-count").textContent=selectedIds.size+" selected";$("mc-select-all").checked=direct.length>0&&direct.every(f=>selectedIds.has(String(f.id)));
     let crumbs='<button data-crumb="">Home</button>';
     if(folder){const p=folder.split("/");p.forEach((x,i)=>{crumbs+=' / <button data-crumb="'+esc(p.slice(0,i+1).join("/"))+'">'+esc(x)+'</button>';});}
@@ -78,9 +79,9 @@
   }
   function icon(m){return m.startsWith("audio/")?"♫":m.startsWith("video/")?"▶":m.startsWith("image/")?"▧":m==="application/pdf"?"PDF":"▤";}
   function setSelectionMode(on,initialId){selectionMode=!!on;selectedIds.clear();if(initialId)selectedIds.add(String(initialId));render();}
-  function showFileMenu(item){contextItem=item;const d=$("mc-file-dialog"),isFolder=item.kind==="folder",external=!isFolder&&item.file.storage_provider==="google_drive",externalFolder=isFolder&&item.path.startsWith("Google Drive");d.querySelector("[data-dialog-title]").textContent=isFolder?item.path.split("/").pop():item.file.name;d.querySelectorAll("[data-file-action]").forEach(b=>{b.hidden=(isFolder&&["download","play","select","delete","new-folder"].includes(b.dataset.fileAction))||(!isFolder&&b.dataset.fileAction==="open-folder")||(external&&["rename","move","delete","select","new-folder"].includes(b.dataset.fileAction))||(externalFolder&&["rename","move"].includes(b.dataset.fileAction));});d.showModal();}
+  function showFileMenu(item){contextItem=item;const d=$("mc-file-dialog"),isFolder=item.kind==="folder",external=!isFolder&&isExternalStorageFile(item.file),externalFolder=isFolder&&(item.path.startsWith("Google Drive")||item.path.startsWith("Backblaze B2"));d.querySelector("[data-dialog-title]").textContent=isFolder?item.path.split("/").pop():item.file.name;d.querySelectorAll("[data-file-action]").forEach(b=>{b.hidden=(isFolder&&["download","play","select","delete","new-folder"].includes(b.dataset.fileAction))||(!isFolder&&b.dataset.fileAction==="open-folder")||(external&&["rename","move","delete","select","new-folder"].includes(b.dataset.fileAction))||(externalFolder&&["rename","move"].includes(b.dataset.fileAction));});d.showModal();}
   async function bulkDelete(){const ids=Array.from(selectedIds);if(!ids.length)return;if(!confirm("Permanently delete "+ids.length+" selected file(s)? This cannot be undone."))return;const chosen=files.filter(f=>ids.includes(String(f.id)));say("Deleting "+chosen.length+" files…");$("mc-bulk-delete").disabled=$("mc-bulk-move").disabled=true;try{const sb=chosen.filter(f=>f.storage_provider==="supabase"),r2=chosen.filter(f=>(f.storage_provider||"r2")!=="supabase");if(sb.length){const removed=await db.storage.from(SUPABASE_BUCKET).remove(sb.map(f=>f.object_key));if(removed.error)throw removed.error;}await Promise.all(r2.map(f=>api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:f.object_key})})));const r=await db.from("hub_private_files").delete().in("id",ids);if(r.error)throw r.error;setSelectionMode(false);files=files.filter(f=>!ids.includes(String(f.id)));ids.forEach(id=>urlCache.delete(String(id)));render();await refresh();say("Deleted "+ids.length+" files.");}finally{$("mc-bulk-delete").disabled=$("mc-bulk-move").disabled=false;}}
-  async function moveOneFile(f,clean){if(isGoogleDriveFile(f))throw Error("Google Drive files are read-only in Media Corner. Move them in Google Drive itself.");let objectKey=f.object_key;if((f.storage_provider||"r2")==="supabase"){const nextKey=user.id+"/"+[clean,Date.now()+"-"+Math.random().toString(36).slice(2,8),f.name].filter(Boolean).join("/");const moved=await db.storage.from(SUPABASE_BUCKET).move(f.object_key,nextKey);if(moved.error)throw moved.error;objectKey=nextKey;}const r=await db.from("hub_private_files").update({folder_path:clean,object_key:objectKey,updated_at:new Date().toISOString()}).eq("id",f.id);if(r.error)throw r.error;urlCache.delete(String(f.id));}
+  async function moveOneFile(f,clean){if(isExternalStorageFile(f))throw Error("Files in connected external storage are read-only here. Move them in the original cloud account.");let objectKey=f.object_key;if((f.storage_provider||"r2")==="supabase"){const nextKey=user.id+"/"+[clean,Date.now()+"-"+Math.random().toString(36).slice(2,8),f.name].filter(Boolean).join("/");const moved=await db.storage.from(SUPABASE_BUCKET).move(f.object_key,nextKey);if(moved.error)throw moved.error;objectKey=nextKey;}const r=await db.from("hub_private_files").update({folder_path:clean,object_key:objectKey,updated_at:new Date().toISOString()}).eq("id",f.id);if(r.error)throw r.error;urlCache.delete(String(f.id));}
   async function bulkMove(){const ids=Array.from(selectedIds);if(!ids.length)return;const destination=prompt("Move "+ids.length+" selected files to a folder path. Enter a new folder name/path to create it automatically, or leave blank for the root folder:",folder||"");if(destination===null)return;const clean=destination.split("/").filter(part=>part&&part!=="."&&part!=="..").join("/");const chosen=files.filter(f=>ids.includes(String(f.id)));say("Moving "+chosen.length+" files…");$("mc-bulk-delete").disabled=$("mc-bulk-move").disabled=true;try{let next=0,errors=[];async function worker(){while(next<chosen.length){const f=chosen[next++];try{await moveOneFile(f,clean);}catch(e){errors.push(f.name+": "+e.message);}}}await Promise.all(Array.from({length:Math.min(4,chosen.length)},worker));setSelectionMode(false);await refresh();say(errors.length?"Moved with "+errors.length+" error(s): "+errors.slice(0,2).join("; "):"Moved "+chosen.length+" files to "+(clean||"the root folder")+".",errors.length>0);}finally{$("mc-bulk-delete").disabled=$("mc-bulk-move").disabled=false;}}
 
   function buildPlaybackQueue(file){
@@ -109,8 +110,20 @@
     const next=playbackIndex+direction;if(next<0||next>=playbackQueue.length)return;
     playbackIndex=next;await openFile(playbackQueue[next],false,true);
   }
-  function isGoogleDriveFile(file){return file.storage_provider==="google_drive"||Boolean(file.external_file_id&&file.provider_connection_id);}
-  async function getUrl(file){const key=String(file.id),google=isGoogleDriveFile(file),cached=urlCache.get(key);if(!google&&cached&&cached.expires>Date.now())return cached.url;if(google)urlCache.delete(key);let url,ttl;if(google){const d=await api("/api/providers/google/url",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recordId:file.id})});if(!d.url)throw Error("Google Drive did not return a playback URL.");url=d.url;ttl=0;}else if((file.storage_provider||"r2")==="supabase"){const r=await db.storage.from(SUPABASE_BUCKET).createSignedUrl(file.object_key,3600);if(r.error)throw r.error;url=r.data.signedUrl;ttl=50*60*1000;}else{const d=await api("/api/download-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:file.object_key})});url=d.url;ttl=23*60*60*1000;}if(!google)urlCache.set(key,{url,expires:Date.now()+ttl});return url;}
+  function isGoogleDriveFile(file){return file.storage_provider==="google_drive";}
+  function isBackblazeFile(file){return file.storage_provider==="backblaze_b2";}
+  function isExternalStorageFile(file){return isGoogleDriveFile(file)||isBackblazeFile(file);}
+  async function getUrl(file){
+    const key=String(file.id),google=isGoogleDriveFile(file),backblaze=isBackblazeFile(file),cached=urlCache.get(key);
+    if(!google&&!backblaze&&cached&&cached.expires>Date.now())return cached.url;
+    if(google||backblaze)urlCache.delete(key);
+    let url,ttl;
+    if(google){const d=await api("/api/providers/google/url",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recordId:file.id})});if(!d.url)throw Error("Google Drive did not return a playback URL.");url=d.url;ttl=0;}
+    else if(backblaze){const d=await api("/api/providers/backblaze/url",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recordId:file.id})});if(!d.url)throw Error("Backblaze B2 did not return a playback URL.");url=d.url;ttl=0;}
+    else if((file.storage_provider||"r2")==="supabase"){const r=await db.storage.from(SUPABASE_BUCKET).createSignedUrl(file.object_key,3600);if(r.error)throw r.error;url=r.data.signedUrl;ttl=50*60*1000;}
+    else{const d=await api("/api/download-token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:file.object_key})});url=d.url;ttl=23*60*60*1000;}
+    if(!google&&!backblaze)urlCache.set(key,{url,expires:Date.now()+ttl});return url;
+  }
   function autoHideMediaControls(player){
     if(!player)return;
     let timer=0;
@@ -415,9 +428,9 @@
   }
   async function changeFile(id,action){
     const f=files.find(x=>x.id===id);if(!f)return;
-    if(action==="delete"){if(isGoogleDriveFile(f))throw Error("Google Drive files are read-only here. Delete them in Google Drive.");if(!confirm("Permanently delete "+f.name+"?"))return;if((f.storage_provider||"r2")==="supabase"){const removed=await db.storage.from(SUPABASE_BUCKET).remove([f.object_key]);if(removed.error)throw removed.error;}else{await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:f.object_key})});}const r=await db.from("hub_private_files").delete().eq("id",id);if(r.error)throw r.error;}
-    if(action==="rename"){if(isGoogleDriveFile(f))throw Error("Rename this file in Google Drive.");const n=prompt("New file name:",f.name);if(!n||!n.trim())return;if((f.storage_provider||"r2")==="supabase"){const newPath=f.object_key.slice(0,f.object_key.lastIndexOf("/")+1)+n.trim();const moved=await db.storage.from(SUPABASE_BUCKET).move(f.object_key,newPath);if(moved.error)throw moved.error;const r=await db.from("hub_private_files").update({name:n.trim(),object_key:newPath,updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}else{const r=await db.from("hub_private_files").update({name:n.trim(),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}}
-    if(action==="move"){if(isGoogleDriveFile(f))throw Error("Move this file in Google Drive.");const p=prompt("Destination folder path. Enter a new folder name/path to create it automatically, or leave blank for root:",f.folder_path||"");if(p===null)return;const clean=p.split("/").filter(part=>part&&part!=="."&&part!=="..").join("/");await moveOneFile(f,clean);}
+    if(action==="delete"){if(isExternalStorageFile(f))throw Error("Connected cloud files are read-only here. Delete them in their original cloud account.");if(!confirm("Permanently delete "+f.name+"?"))return;if((f.storage_provider||"r2")==="supabase"){const removed=await db.storage.from(SUPABASE_BUCKET).remove([f.object_key]);if(removed.error)throw removed.error;}else{await api("/api/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({key:f.object_key})});}const r=await db.from("hub_private_files").delete().eq("id",id);if(r.error)throw r.error;}
+    if(action==="rename"){if(isExternalStorageFile(f))throw Error("Rename this file in its original cloud account.");const n=prompt("New file name:",f.name);if(!n||!n.trim())return;if((f.storage_provider||"r2")==="supabase"){const newPath=f.object_key.slice(0,f.object_key.lastIndexOf("/")+1)+n.trim();const moved=await db.storage.from(SUPABASE_BUCKET).move(f.object_key,newPath);if(moved.error)throw moved.error;const r=await db.from("hub_private_files").update({name:n.trim(),object_key:newPath,updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}else{const r=await db.from("hub_private_files").update({name:n.trim(),updated_at:new Date().toISOString()}).eq("id",id);if(r.error)throw r.error;}}
+    if(action==="move"){if(isExternalStorageFile(f))throw Error("Move this file in its original cloud account.");const p=prompt("Destination folder path. Enter a new folder name/path to create it automatically, or leave blank for root:",f.folder_path||"");if(p===null)return;const clean=p.split("/").filter(part=>part&&part!=="."&&part!=="..").join("/");await moveOneFile(f,clean);}
     if(action==="delete"){urlCache.delete(String(id));files=files.filter(x=>String(x.id)!==String(id));render();}
     if(action==="rename")urlCache.delete(String(id));
     await refresh();
@@ -437,6 +450,31 @@
     try{const result=await api("/api/providers/google/connect",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});if(!result.authorization_url)throw Error("Google sign-in link was not returned.");location.href=result.authorization_url;}
     catch(error){const status=$("mc-provider-status");if(status)status.textContent=error.message||"Could not start Google connection.";say(error.message||"Could not start Google connection.",true);googleConnect.disabled=false;googleConnect.textContent="＋ Connect Google Drive";}
   });
+  const b2Connect=$("mc-connect-backblaze");
+  async function syncBackblaze(){
+    const status=$("mc-provider-status"),button=$("mc-sync-backblaze");
+    if(button){button.disabled=true;button.textContent="Syncing Backblaze B2…";}
+    try{
+      const result=await api("/api/providers/backblaze/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+      await refresh();
+      const errors=(result.errors||[]).join(" · ");
+      if(status)status.textContent="Backblaze B2 sync complete. "+(result.results||[]).map(x=>x.bucket+": "+x.files+" files").join(" · ")+(errors?" · Issues: "+errors:"");
+      say("Indexed "+(result.total||0)+" Backblaze B2 files. Originals remain in your private bucket.",!!errors);
+    }catch(error){if(status)status.textContent=error.message||"Backblaze sync failed.";say(error.message||"Backblaze sync failed.",true);}
+    finally{if(button){button.disabled=false;button.textContent="↻ Sync Backblaze B2 files";}}
+  }
+  if(b2Connect)b2Connect.addEventListener("click",async()=>{
+    b2Connect.disabled=true;b2Connect.textContent="Checking Backblaze B2…";
+    const status=$("mc-provider-status");
+    try{
+      const result=await api("/api/providers/backblaze/connect",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+      if(status)status.textContent="Connected private bucket: "+result.bucket+". Indexing files…";
+      await syncBackblaze();
+    }catch(error){if(status)status.textContent=error.message||"Backblaze connection failed.";say(error.message||"Backblaze connection failed.",true);}
+    finally{b2Connect.disabled=false;b2Connect.textContent="＋ Connect Backblaze B2";}
+  });
+  const b2Sync=$("mc-sync-backblaze");
+  if(b2Sync)b2Sync.addEventListener("click",syncBackblaze);
   const googleSync=$("mc-sync-google");
   if(googleSync)googleSync.addEventListener("click",async()=>{
     googleSync.disabled=true;googleSync.textContent="Syncing Google Drive…";

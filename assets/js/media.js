@@ -176,12 +176,16 @@
       if(player.hidden||!player.innerHTML)return;
       const tag=(e.target&&e.target.tagName||"").toLowerCase();if(["input","textarea","select"].includes(tag)||e.target?.isContentEditable)return;
       const key=e.key.toLowerCase(),media=player.querySelector("video,audio"),img=player.querySelector("[data-mc-image]");
-      if(e.key==="Escape"){closePreview();return;}
-      if(key===" "||key==="k"){if(media){e.preventDefault();media.paused?media.play().catch(()=>{}):media.pause();}return;}
+      if(["escape","browserback","goback","back"].includes(key)){e.preventDefault();closePreview();return;}
+      if(["mediaplaypause","playpause"].includes(key)){if(media){e.preventDefault();media.paused?media.play().catch(()=>{}):media.pause();}return;}
+      if(["mediatracknext","tracknext"].includes(key)){e.preventDefault();stepPlaybackQueue(1);return;}
+      if(["mediatrackprevious","trackprevious"].includes(key)){e.preventDefault();stepPlaybackQueue(-1);return;}
+      if(key===" "||key==="k"||key==="enter"){if(media&&!e.target.closest("button,a,summary")){e.preventDefault();media.paused?media.play().catch(()=>{}):media.pause();}return;}
       if(key==="n"||key==="p"){e.preventDefault();stepPlaybackQueue(key==="n"?1:-1);return;}
       if(key==="f"){e.preventDefault();const el=media||img||player;if(el.requestFullscreen)el.requestFullscreen().catch(()=>{});return;}
       if(media&&["arrowleft","arrowright"].includes(key)){e.preventDefault();if(Number.isFinite(media.duration))media.currentTime=Math.max(0,Math.min(media.duration,media.currentTime+(key==="arrowright"?10:-10)));return;}
-      if(media&&["arrowup","arrowdown"].includes(key)){e.preventDefault();media.volume=Math.max(0,Math.min(1,media.volume+(key==="arrowup"?.05:-.05)));return;}
+      if(media&&["arrowup","arrowdown","volumeup","volumedown"].includes(key)){e.preventDefault();media.volume=Math.max(0,Math.min(1,media.volume+((key==="arrowup"||key==="volumeup")?.05:-.05)));return;}
+      if(player.querySelector("iframe")&&["arrowup","arrowdown","arrowleft","arrowright","enter"].includes(key)){const frame=player.querySelector("iframe");if(frame){frame.focus();return;}}
       if(img&&(key==="+"||key==="="||key==="-")){e.preventDefault();zoomMcImage(key==="-"?1/1.2:1.2);return;}
       if(img&&["arrowleft","arrowright","arrowup","arrowdown"].includes(key)){e.preventDefault();player.scrollBy({left:key==="arrowleft"?-100:key==="arrowright"?100:0,top:key==="arrowup"?-100:key==="arrowdown"?100:0,behavior:"smooth"});}
     });

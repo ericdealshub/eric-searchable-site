@@ -416,55 +416,39 @@
       row.insertAdjacentHTML("beforeend","<small>Reselect the exact same file to continue from the last confirmed part. Supabase resumable upload links expire after 24 hours.</small>");return false;
     }
   }
-  function b2UploadRequest(uploadUrl,token,file,fileName,signal,onProgress){
-    return new Promise((resolve,reject)=>{
-      const xhr=new XMLHttpRequest();xhr.open("POST",uploadUrl);
-      xhr.setRequestHeader("Authorization",token);
-      xhr.setRequestHeader("X-Bz-File-Name",encodeURIComponent(fileName).replace(/%2F/gi,"/"));
-      xhr.setRequestHeader("Content-Type",file.type||"application/octet-stream");
-      xhr.setRequestHeader("X-Bz-Content-Sha1","do_not_verify");
-      xhr.setRequestHeader("X-Bz-Info-src_last_modified_millis",String(file.lastModified||Date.now()));
-      xhr.upload.onprogress=e=>{if(onProgress)onProgress(e.loaded,e.lengthComputable?e.total:file.size);};
-      xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText||"{}");}catch{}if(xhr.status<200||xhr.status>=300){reject(Error(data.message||"Backblaze upload failed ("+xhr.status+")."));return;}resolve(data);};
-      xhr.onerror=()=>reject(Error("Network error during Backblaze upload."));
-      xhr.onabort=()=>reject(new DOMException("Upload cancelled","AbortError"));
-      if(signal)signal.addEventListener("abort",()=>xhr.abort(),{once:true});
-      xhr.send(file);
+  function externalUploadRequest(endpoint,file,relative,signal,onProgress,connectionId){
+    return new Promise(async(resolve,reject)=>{
+      try{const jwt=await accessToken(),xhr=new XMLHttpRequest(),url=API+endpoint+(connectionId?"?connectionId="+encodeURIComponent(connectionId):"");
+        xhr.open("POST",url);xhr.setRequestHeader("Authorization","Bearer "+jwt);xhr.setRequestHeader("Content-Type",file.type||"application/octet-stream");
+        xhr.setRequestHeader("X-File-Name",file.name||"upload.bin");xhr.setRequestHeader("X-Relative-Path",relative||file.name||"upload.bin");xhr.setRequestHeader("X-File-Size",String(file.size));
+        xhr.upload.onprogress=e=>{if(onProgress)onProgress(e.loaded,e.lengthComputable?e.total:file.size);};
+        xhr.onload=()=>{let data={};try{data=JSON.parse(xhr.responseText||"{}");}catch{}if(xhr.status<200||xhr.status>=300){reject(Error(data.error||data.message||"Cloud upload failed ("+xhr.status+")."));return;}resolve(data);};
+        xhr.onerror=()=>reject(Error("Network error during cloud upload."));xhr.onabort=()=>reject(new DOMException("Upload cancelled","AbortError"));if(signal)signal.addEventListener("abort",()=>xhr.abort(),{once:true});xhr.send(file);
+      }catch(error){reject(error);}
     });
   }
   async function uploadBackblazeFile(f,relative,index,total){
     const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+" · Backblaze B2</strong><div class='mc-upload-state'>Preparing upload…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Cancel upload</button>";$("mc-queue").appendChild(row);
-    const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),id="backblaze|"+fileId(f);
-    saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Uploading to Backblaze B2",progress:0});
-    cancel.addEventListener("click",()=>{cancel.disabled=true;cancel.textContent="Cancelling…";taskUpdate(id,"cancelled","Upload cancelled.",bar.value);controller.abort();});
-    try{
-      if(f.size>5*1000*1000*1000)throw Error("This direct Backblaze upload supports files up to 5 GB. Use R2 for larger files.");
-      const bits=(relative||f.name).split("/").filter(Boolean),safe=bits.map(x=>x.replace(/[\\\\]/g,"_")),b2Name=safe.join("/");
-      let result,lastError;
-      for(let attempt=0;attempt<3;attempt++){
-        if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");
-        const prep=await api("/api/providers/backblaze/upload-url",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
-        try{result=await b2UploadRequest(prep.uploadUrl,prep.authorizationToken,f,b2Name,controller.signal,(loaded,totalBytes)=>{const pct=totalBytes?loaded/totalBytes*100:0;bar.value=pct;label.textContent="Uploading · file "+(index+1)+"/"+total+" · "+sizeText(loaded)+" of "+sizeText(totalBytes);});break;}
-        catch(error){lastError=error;if(controller.signal.aborted)throw error;if(attempt===2)throw error;await new Promise(ok=>setTimeout(ok,900*(attempt+1)));}
-      }
-      if(!result)throw lastError||Error("Backblaze upload did not complete.");
-      const name=safe.pop()||f.name,path=["Backblaze B2", "erics-media-corner-backup",safe.join("/")].filter(Boolean).join("/");
-      const saved=await db.from("hub_private_files").insert({user_id:user.id,name,folder_path:path,object_key:null,mime_type:f.type||mimeOf(f),size_bytes:f.size,last_modified:f.lastModified||Date.now(),storage_provider:"backblaze_b2",external_file_id:result.fileId,external_url:null,provider_connection_id:(await db.from("hub_storage_connections").select("id").eq("user_id",user.id).eq("provider","backblaze_b2").eq("status","connected").limit(1).maybeSingle()).data?.id||null,provider_metadata:{bucketName:"erics-media-corner-backup",fileName:b2Name},is_published:false});
-      if(saved.error)throw Error("File reached Backblaze, but its library index could not be saved. Use Sync Backblaze B2 files to add it. "+saved.error.message);
+    const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),id="backblaze|"+fileId(f);saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Uploading to Backblaze B2",progress:0});cancel.addEventListener("click",()=>controller.abort());
+    try{await externalUploadRequest("/api/providers/backblaze/upload",f,relative,controller.signal,(loaded,totalBytes)=>{bar.value=totalBytes?loaded/totalBytes*100:0;label.textContent="Uploading · file "+(index+1)+"/"+total+" · "+sizeText(loaded)+" of "+sizeText(totalBytes);});
       label.textContent="✓ Complete — uploaded to Backblaze B2";bar.value=100;bar.hidden=true;row.classList.add("mc-queue-complete");row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Uploaded to Backblaze B2 successfully",100);transferNotice("Upload complete",f.name);return true;
-    }catch(e){
-      row.dataset.active="false";if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled.";taskUpdate(id,"cancelled","Backblaze upload cancelled",bar.value);cancel.textContent="Cancelled";cancel.disabled=true;}
-      else{label.textContent="Paused: "+e.message;cancel.remove();taskUpdate(id,"paused","Backblaze upload failed: "+e.message,bar.value);}
-      return false;
-    }
+    }catch(e){row.dataset.active="false";if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled.";taskUpdate(id,"cancelled","Backblaze upload cancelled",bar.value);cancel.textContent="Cancelled";cancel.disabled=true;}else{label.textContent="Paused: "+e.message;cancel.remove();taskUpdate(id,"paused","Backblaze upload failed: "+e.message,bar.value);}return false;}
+  }
+  async function uploadGoogleFile(f,relative,index,total){
+    const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+" · Google Drive</strong><div class='mc-upload-state'>Preparing upload…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Cancel upload</button>";$("mc-queue").appendChild(row);
+    const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),id="google|"+fileId(f),account=$("mc-google-account")?.value||"";saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Uploading to Google Drive",progress:0});cancel.addEventListener("click",()=>controller.abort());
+    try{if(!account)throw Error("Connect a Google Drive account and select it before uploading.");
+      const result=await externalUploadRequest("/api/providers/google/upload",f,relative,controller.signal,(loaded,totalBytes)=>{bar.value=totalBytes?loaded/totalBytes*100:0;label.textContent="Uploading · file "+(index+1)+"/"+total+" · "+sizeText(loaded)+" of "+sizeText(totalBytes);},account);
+      label.textContent="✓ Complete — uploaded to Google Drive ("+result.account+")";bar.value=100;bar.hidden=true;row.classList.add("mc-queue-complete");row.dataset.active="false";cancel.remove();taskUpdate(id,"completed","Uploaded to Google Drive successfully",100);transferNotice("Upload complete",f.name);return true;
+    }catch(e){row.dataset.active="false";if(controller.signal.aborted||e.name==="AbortError"){label.textContent="Cancelled.";taskUpdate(id,"cancelled","Google Drive upload cancelled",bar.value);cancel.textContent="Cancelled";cancel.disabled=true;}else{label.textContent="Paused: "+e.message;cancel.remove();taskUpdate(id,"paused","Google Drive upload failed: "+e.message,bar.value);}return false;}
   }
   async function uploadSelection(input){
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
-    selected.forEach(file=>liveFiles.set((($("mc-storage-provider")?.value||"r2")==="supabase"?"supabase|":($("mc-storage-provider")?.value||"r2")==="backblaze_b2"?"backblaze|":"")+fileId(file),{file,relative:file.webkitRelativePath||file.name}));
+    selected.forEach(file=>liveFiles.set((($("mc-storage-provider")?.value||"r2")==="supabase"?"supabase|":($("mc-storage-provider")?.value||"r2")==="backblaze_b2"?"backblaze|":($("mc-storage-provider")?.value||"r2")==="google_drive"?"google|":"")+fileId(file),{file,relative:file.webkitRelativePath||file.name}));
     const provider=$("mc-storage-provider")?.value||"r2";
-    const concurrency=Math.min(provider==="supabase"?4:provider==="backblaze_b2"?2:2,selected.length);let next=0,done=0,failed=0;
-    say("Uploading "+selected.length+" file(s) to "+(provider==="supabase"?"Supabase Storage":provider==="backblaze_b2"?"Backblaze B2":"Cloudflare R2")+" with up to "+concurrency+" simultaneous transfers…");
-    async function worker(){while(true){const index=next++;if(index>=selected.length)return;const file=selected[index];const ok=provider==="supabase"?await uploadSupabaseFile(file,file.webkitRelativePath||file.name,index,selected.length):provider==="backblaze_b2"?await uploadBackblazeFile(file,file.webkitRelativePath||file.name,index,selected.length):await uploadFile(file,file.webkitRelativePath||file.name,index,selected.length);if(ok)done++;else failed++;}}
+    const concurrency=Math.min(provider==="supabase"?4:2,selected.length);let next=0,done=0,failed=0;
+    say("Uploading "+selected.length+" file(s) to "+(provider==="supabase"?"Supabase Storage":provider==="backblaze_b2"?"Backblaze B2":provider==="google_drive"?"Google Drive":"Cloudflare R2")+" with up to "+concurrency+" simultaneous transfers…");
+    async function worker(){while(true){const index=next++;if(index>=selected.length)return;const file=selected[index];const ok=provider==="supabase"?await uploadSupabaseFile(file,file.webkitRelativePath||file.name,index,selected.length):provider==="backblaze_b2"?await uploadBackblazeFile(file,file.webkitRelativePath||file.name,index,selected.length):provider==="google_drive"?await uploadGoogleFile(file,file.webkitRelativePath||file.name,index,selected.length):await uploadFile(file,file.webkitRelativePath||file.name,index,selected.length);if(ok)done++;else failed++;}}
     await Promise.all(Array.from({length:concurrency},()=>worker()));
     say("Upload run: "+done+" completed, "+failed+" failed. Reselect failed files to resume.",failed>0);input.value="";await refresh();renderTransfers();
   }
@@ -486,6 +470,16 @@
     await refresh();
   }
 
+  async function loadGoogleAccounts(){
+    const wrap=$("mc-google-account-wrap"),select=$("mc-google-account");if(!wrap||!select)return;
+    try{const result=await api("/api/providers/google/accounts",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}),accounts=result.accounts||[];
+      select.innerHTML=accounts.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.email)+'</option>').join("")||'<option value="">No Google accounts connected</option>';
+      if(accounts.length&&!accounts.some(a=>(a.scopes||[]).includes("https://www.googleapis.com/auth/drive.file"))){const status=$("mc-provider-status");if(status)status.textContent="Google Drive upload permission is new. Reconnect each account you want to upload to, then approve file creation.";}
+    }catch(error){select.innerHTML='<option value="">Connect Google Drive first</option>';}
+  }
+  const storageSelect=$("mc-storage-provider");
+  function updateGoogleAccountVisibility(){const wrap=$("mc-google-account-wrap");if(wrap)wrap.hidden=storageSelect?.value!=="google_drive";}
+  if(storageSelect){storageSelect.addEventListener("change",()=>{updateGoogleAccountVisibility();if(storageSelect.value==="google_drive")loadGoogleAccounts();});updateGoogleAccountVisibility();}
   const googleConnect=$("mc-connect-google");
   if(googleConnect)googleConnect.addEventListener("click",async()=>{
     googleConnect.disabled=true;googleConnect.textContent="Preparing secure Google sign-in…";
@@ -535,6 +529,7 @@
   if(googleResult==="success"){const status=$("mc-provider-status");if(status)status.textContent="Google Drive account connected. Connect another account to add your other Google Drives.";history.replaceState({},document.title,location.pathname);}
   else if(googleResult==="error"){const status=$("mc-provider-status");if(status)status.textContent="Google Drive connection was not completed. Check Worker secrets and try again.";history.replaceState({},document.title,location.pathname);}
   async function init(){
+    loadGoogleAccounts();
     const notify=$("mc-enable-notifications");
     syncNotificationControl();
     if(notify)notify.addEventListener("click",async()=>{

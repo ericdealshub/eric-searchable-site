@@ -25,11 +25,16 @@
   const fileId = f => [f.name,f.size,f.lastModified].join("|");
   function createAuthStorage(){return {getItem:async key=>{try{const value=localStorage.getItem(key);if(value)return value;}catch{}try{return sessionStorage.getItem(key);}catch{return null;}},setItem:async(key,value)=>{let saved=false;try{localStorage.setItem(key,value);saved=true;}catch{}try{sessionStorage.setItem(key,value);saved=true;}catch{}if(!saved)throw Error("This browser is blocking site storage. Allow site data for ericdealshub.github.io, then sign in again.");},removeItem:async key=>{try{localStorage.removeItem(key);}catch{}try{sessionStorage.removeItem(key);}catch{}}};}
   function createClient(){if(db)return db;db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{storageKey:"erics_web_hub_media_auth",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:createAuthStorage()}});db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"&&!session){user=null;$("mc-app").hidden=true;$("mc-login").hidden=false;}});return db;}
-  async function accessToken(){const r=await db.auth.getSession();if(!r.data.session)throw Error("Your session expired. Sign in again.");return r.data.session.access_token;}
+  async function accessToken(){const r=await db.auth.getSession();if(r.error)throw r.error;if(!r.data.session)throw Error("Your Media Corner sign-in is no longer available. Sign in again.");return r.data.session.access_token;}
   async function api(path,opts={}){
     if(!API)throw Error("Cloudflare Worker URL is missing. Complete the setup in cloudflare/README.md.");
-    const jwt=await accessToken(),res=await fetch(API+path,{...opts,headers:{Authorization:"Bearer "+jwt,...(opts.headers||{})}});
-    const data=await res.json().catch(()=>({}));
+    const send=jwt=>fetch(API+path,{...opts,headers:{Authorization:"Bearer "+jwt,...(opts.headers||{})}});
+    let jwt=await accessToken(),res=await send(jwt),data=await res.json().catch(()=>({}));
+    if(!res.ok&&/sign in again to continue|session is invalid or expired/i.test(String(data.error||""))){
+      const refreshed=await db.auth.refreshSession();
+      if(refreshed.error||!refreshed.data.session)throw Error("Media Corner could not refresh your sign-in for this storage request. Sign out of Media Corner and sign in again; your saved upload recovery record is not deleted.");
+      res=await send(refreshed.data.session.access_token);data=await res.json().catch(()=>({}));
+    }
     if(!res.ok)throw Error(data.error||"Storage request failed ("+res.status+").");
     return data;
   }

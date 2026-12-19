@@ -12,20 +12,22 @@
  function isMetadataFile(f){return String(f.folder_path||"").split("/").some(part=>part.toLowerCase()==="_vti_cnf");}
 
  function buildPlaybackQueue(f,source){
-  const kind=mime(f).split("/")[0];
-  if(kind!=="audio"&&kind!=="video"){playbackQueue=[f];playbackIndex=0;return;}
-  let pool=files.filter(x=>mime(x).startsWith(kind+"/")&&!isMetadataFile(x));
+  const rawKind=mime(f).split("/")[0],kind=rawKind==="audio"||rawKind==="video"?rawKind:rawKind==="image"?"image":"document";
+  const sameType=x=>kind==="document"?isDocument(x):mime(x).startsWith(kind+"/");
+  let pool=files.filter(x=>sameType(x)&&!isMetadataFile(x));
   if(source==="music-list")pool=files.filter(x=>mime(x).startsWith("audio/"));
   else if(source==="movie-grid")pool=files.filter(x=>mime(x).startsWith("video/"));
+  else if(source==="photo-grid")pool=files.filter(x=>mime(x).startsWith("image/")&&!isMetadataFile(x));
+  else if(source==="document-grid")pool=files.filter(x=>isDocument(x)&&!isMetadataFile(x));
   else if(source==="all-grid"){
    const q=$("lib-search").value.trim().toLowerCase(),filter=$("lib-filter").value;
-   pool=files.filter(x=>!isMetadataFile(x)&&(!currentFolder||(x.folder_path||"")===currentFolder||(x.folder_path||"").startsWith(currentFolder+"/"))&&(filter==="all"||(filter==="document"?isDocument(x):mime(x).startsWith(filter+"/")))&&x.name.toLowerCase().includes(q)&&mime(x).startsWith(kind+"/"));
+   pool=files.filter(x=>!isMetadataFile(x)&&(!currentFolder||(x.folder_path||"")===currentFolder||(x.folder_path||"").startsWith(currentFolder+"/"))&&(filter==="all"||(filter==="document"?isDocument(x):mime(x).startsWith(filter+"/")))&&x.name.toLowerCase().includes(q)&&sameType(x));
   }
   if(!pool.some(x=>String(x.id)===String(f.id)))pool.unshift(f);
   playbackQueue=pool;playbackIndex=pool.findIndex(x=>String(x.id)===String(f.id));
  }
  function queueBar(){
-  if(!active||!["audio","video"].includes(mime(active).split("/")[0]))return "";
+  if(!active)return "";
   const prev=playbackQueue[playbackIndex-1],next=playbackQueue[playbackIndex+1];
   const items=playbackQueue.map((f,i)=>'<button type="button" data-queue-index="'+i+'" '+(i===playbackIndex?'aria-current="true"':'')+' style="display:flex;width:100%;gap:9px;align-items:center;text-align:left;padding:9px 10px;border:0;border-radius:8px;background:'+(i===playbackIndex?'#29466d':'transparent')+';color:#e7eef9"><span style="min-width:22px">'+(i===playbackIndex?'▶':(i+1)+'.')+'</span><span style="overflow-wrap:anywhere;flex:1">'+esc(f.name)+'</span><small>'+esc(mime(f).split('/')[0])+'</small></button>').join('');
   return '<div class="hub-play-queue" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:10px;margin-bottom:12px;background:#17243a;border:1px solid #344765;border-radius:12px;font-size:11px"><button type="button" data-queue-step="-1" '+(!prev?"disabled":"")+' style="padding:8px">⏮ Previous</button><span style="flex:1;text-align:center;overflow-wrap:anywhere">QUEUE '+(playbackIndex+1)+' / '+playbackQueue.length+(next?' · Up next: '+esc(next.name):' · End of queue')+'</span><button type="button" data-queue-shuffle style="padding:8px">🔀 Shuffle</button><button type="button" data-queue-step="1" '+(!next?"disabled":"")+' style="padding:8px">Next ⏭</button><details style="flex-basis:100%;margin-top:5px"><summary style="cursor:pointer;padding:7px">☷ Choose from queue ('+playbackQueue.length+')</summary><div style="max-height:240px;overflow-y:auto;margin-top:6px;border-top:1px solid #344765;padding-top:5px">'+items+'</div></details></div>';

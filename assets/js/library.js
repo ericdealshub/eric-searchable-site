@@ -9,6 +9,7 @@
  async function admin(u){const r=await db.from("hub_admins").select("user_id").eq("user_id",u.id).maybeSingle();if(r.error)throw r.error;if(!r.data)throw Error("Access denied. This account is not an approved Media Corner administrator.");}
  function mime(f){if(f.mime_type&&f.mime_type!=="application/octet-stream")return f.mime_type;const ext=f.name.split(".").pop().toLowerCase(),m={mp4:"video/mp4",m4v:"video/x-m4v",mov:"video/quicktime",webm:"video/webm",mkv:"video/x-matroska",avi:"video/x-msvideo",wmv:"video/x-ms-wmv",flv:"video/x-flv",mpeg:"video/mpeg",mpg:"video/mpeg",ogv:"video/ogg",mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",wav:"audio/wav",ogg:"audio/ogg",flac:"audio/flac",opus:"audio/opus",pdf:"application/pdf",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",rtf:"application/rtf",txt:"text/plain",md:"text/markdown",epub:"application/epub+zip",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",pdf:"application/pdf"};return m[ext]||f.mime_type||"application/octet-stream";}
  function isGoogleFile(f){return f.storage_provider==="google_drive"||Boolean(f.external_file_id&&f.provider_connection_id);}
+ function isMetadataFile(f){return String(f.folder_path||"").split("/").some(part=>part.toLowerCase()==="_vti_cnf");}
  async function providerApi(path,body){const jwt=await token(),base=String(cfg.MEDIA_API_URL||"").replace(/\/$/,"");if(!base)throw Error("Media Corner service URL is not configured.");const r=await fetch(base+path,{method:"POST",headers:{Authorization:"Bearer "+jwt,"Content-Type":"application/json"},body:JSON.stringify(body||{})});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Media service request failed ("+r.status+").");return d;}
  function googleOpenUrl(f){return "https://drive.google.com/file/d/"+encodeURIComponent(f.external_file_id)+"/view";}
  function showGoogleFallback(f,message){const stage=$("player-stage"),preview="https://drive.google.com/file/d/"+encodeURIComponent(f.external_file_id)+"/preview";stage.innerHTML='<div class="document-tools"><strong>'+esc(f.name)+'</strong><a href="'+esc(googleOpenUrl(f))+'" target="_blank" rel="noopener noreferrer">Open original in Google Drive ↗</a></div><p class="status">'+esc(message||"Media Corner could not stream this file. Trying Google Drive's own player below.")+'</p><iframe title="'+esc(f.name)+'" src="'+esc(preview)+'" allow="autoplay; encrypted-media; fullscreen" allowfullscreen style="width:100%;min-height:55vh;border:0;background:#111"></iframe><p class="status">If this format is not supported in the embedded player, use “Open original in Google Drive”. The file stays in your Google Drive.</p>';}
@@ -44,7 +45,7 @@
   queueThumbnails(host);
  }
  function render(){
-  const videos=files.filter(f=>mime(f).startsWith("video/")),audio=files.filter(f=>mime(f).startsWith("audio/")),images=files.filter(f=>mime(f).startsWith("image/")),documents=files.filter(isDocument);
+  const videos=files.filter(f=>mime(f).startsWith("video/")),audio=files.filter(f=>mime(f).startsWith("audio/")),images=files.filter(f=>mime(f).startsWith("image/")&&!isMetadataFile(f)),documents=files.filter(isDocument);
   $("lib-count").textContent=files.length+" titles";
   renderSection("recent-row",files,f=>card(f,true),"recent-more",3);
   renderSection("movie-grid",videos,f=>card(f),"movie-more");
@@ -61,7 +62,7 @@
  function renderAll(){
   const q=$("lib-search").value.trim().toLowerCase(),filter=$("lib-filter").value;
   const inFolder=f=>!currentFolder||(f.folder_path||"")===currentFolder||(f.folder_path||"").startsWith(currentFolder+"/");
-  const eligible=files.filter(f=>inFolder(f)&&(filter==="all"||(filter==="document"?isDocument(f):mime(f).startsWith(filter+"/")))&&f.name.toLowerCase().includes(q));
+  const eligible=files.filter(f=>!isMetadataFile(f)&&inFolder(f)&&(filter==="all"||(filter==="document"?isDocument(f):mime(f).startsWith(filter+"/")))&&f.name.toLowerCase().includes(q));
   const folders=new Set();
   eligible.forEach(f=>{const parts=(f.folder_path||"").split("/").filter(Boolean),depth=currentFolder?currentFolder.split("/").length:0;if(parts.length>depth)folders.add(parts.slice(0,depth+1).join("/"));});
   const dirs=[...folders].filter(p=>p!==currentFolder).sort();

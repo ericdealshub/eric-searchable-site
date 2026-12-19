@@ -97,16 +97,15 @@
     try{
       url=await getUrl(f);
       if(!download&&isGoogleDriveFile(f)){
-        const probe=await fetch(url,{headers:{Range:"bytes=0-0"},cache:"no-store"});
-        if(!probe.ok){
-          const detail=(await probe.text().catch(()=>"")).trim().slice(0,700)||("HTTP "+probe.status);
+        const diagnostic=await api("/api/providers/google/diagnose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recordId:f.id})});
+        if(diagnostic.stage!=="Google Drive and Media Corner stream successful"){
+          const detail=[diagnostic.stage||"Google Drive check",diagnostic.status?"HTTP "+diagnostic.status:"",diagnostic.message||"",diagnostic.googleMime?"Google type: "+diagnostic.googleMime:"",diagnostic.contentType?"Returned type: "+diagnostic.contentType:""].filter(Boolean).join(" — ");
           const p=$("mc-player");
-          p.innerHTML="<div class='mc-preview-head'><strong>"+esc(f.name)+"</strong><button type='button' class='mc-secondary mc-preview-close' data-close-preview>Close preview ×</button></div><p class='mc-preview-warning'>Google Drive file request failed: "+esc(detail)+"</p>";
+          p.innerHTML="<div class='mc-preview-head'><strong>"+esc(f.name)+"</strong><button type='button' class='mc-secondary mc-preview-close' data-close-preview>Close preview ×</button></div><p class='mc-preview-warning'>"+esc(detail||"Google Drive playback check failed.")+"</p>";
           p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"center"});
-          say("Google Drive file request failed: "+detail,true);
+          say(detail||"Google Drive playback check failed.",true);
           return;
         }
-        if(probe.body)await probe.body.cancel().catch(()=>{});
       }
     }catch(error){
       if(!download&&isGoogleDriveFile(f)){

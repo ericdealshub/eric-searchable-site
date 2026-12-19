@@ -512,7 +512,7 @@ html[data-site-theme] body :is(button,a.btn,[role="button"],input[type="button"]
 
 /* Adaptive button system: override hard-coded black fills and prevent dark label/icon inheritance. */
 html[data-site-theme] body :is(
- button,a[role="button"],[role="button],.btn,.button,.chip,.tab,
+ button,a[role="button"],[role="button"],.btn,.button,.chip,.tab,
  input[type="button"],input[type="submit"],input[type="reset"]
 ){
   display: revert;
@@ -531,7 +531,7 @@ html[data-site-theme="dark"] body :is(
   border:1px solid #7188a8!important;
 }
 html[data-site-theme="dark"] body :is(
- button,a[role="button"],[role="button],.btn,.button,.chip,.tab,
+ button,a[role="button"],[role="button"],.btn,.button,.chip,.tab,
  input[type="button"],input[type="submit"],input[type="reset"]
 ) :is(span,b,strong,small,i,em,svg){
   color:#ffffff!important;
@@ -540,7 +540,7 @@ html[data-site-theme="dark"] body :is(
   stroke:currentColor!important;
 }
 html[data-site-theme="light"] body :is(
- button,a[role="button"],[role="button],.btn,.button,.chip,.tab,
+ button,a[role="button"],[role="button"],.btn,.button,.chip,.tab,
  input[type="button"],input[type="submit"],input[type="reset"]
 ){
   background-color:#e8edf5!important;
@@ -549,7 +549,7 @@ html[data-site-theme="light"] body :is(
   border:1px solid #b9c6d8!important;
 }
 html[data-site-theme="light"] body :is(
- button,a[role="button"],[role="button],.btn,.button,.chip,.tab,
+ button,a[role="button"],[role="button"],.btn,.button,.chip,.tab,
  input[type="button"],input[type="submit"],input[type="reset"]
 ) :is(span,b,strong,small,i,em,svg){
   color:#182338!important;

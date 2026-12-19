@@ -255,3 +255,8 @@ html,body{width:100%;overflow-x:clip}
 
 /* Google Drive account sync controls */
 .mc-provider-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mc-provider-actions button{min-height:40px}.mc-provider-note{font-size:11px;color:var(--muted);line-height:1.55;grid-column:1/-1}.mc-provider-panel{align-items:center}@media(max-width:560px){.mc-provider-actions{display:grid;grid-template-columns:1fr;width:100%}.mc-provider-actions button{width:100%}}
+
+
+/* Auto-hide Media Corner video controls after inactivity. */
+.mc-player .mc-playback-queue,.mc-player .mc-preview-head,.mc-player #mc-video-note,.mc-player [data-preview-download]{transition:opacity .22s ease,visibility .22s ease}
+.mc-player.mc-controls-hidden .mc-playback-queue,.mc-player.mc-controls-hidden .mc-preview-head,.mc-player.mc-controls-hidden #mc-video-note,.mc-player.mc-controls-hidden [data-preview-download]{opacity:0;visibility:hidden;pointer-events:none}

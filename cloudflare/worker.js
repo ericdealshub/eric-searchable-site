@@ -320,10 +320,10 @@ export default {async fetch(request,env){
   if(request.method==="POST"&&url.pathname==="/api/providers/google/upload-status"){
    const b=await request.json(),session=String(b.session||""),size=Number(b.size);
    let target;try{target=new URL(session);}catch{throw Error("Invalid Google Drive resumable session.");}
-   if(target.protocol!=="https:"||!/(^|\\.)googleapis\\.com$/i.test(target.hostname)||!Number.isSafeInteger(size)||size<1)throw Error("Invalid Google Drive resumable session details.");
+   if(target.protocol!=="https:"||!/(^|\.)googleapis\.com$/i.test(target.hostname)||!Number.isSafeInteger(size)||size<1)throw Error("Invalid Google Drive resumable session details.");
    const status=await fetch(target.href,{method:"PUT",headers:{"Content-Length":"0","Content-Range":"bytes */"+size}});
    const raw=await status.text().catch(()=>"");let file={};try{file=raw?JSON.parse(raw):{};}catch{}
-   if(status.status===308){return json({status:308,range:status.headers.get("Range")||"",offset:(()=>{const m=(status.headers.get("Range")||"").match(/bytes=0-(\\d+)/i);return m?Number(m[1])+1:0;})()},200,allowed);}
+   if(status.status===308){return json({status:308,range:status.headers.get("Range")||"",offset:(()=>{const m=(status.headers.get("Range")||"").match(/bytes=0-(\d+)/i);return m?Number(m[1])+1:0;})()},200,allowed);}
    if(status.status===200||status.status===201)return json({status:status.status,offset:size,file},200,allowed);
    if(status.status===404||status.status===410)return json({expired:true,status:status.status},200,allowed);
    throw Error(file.error?.message||raw.slice(0,300)||"Could not recover Google Drive upload progress ("+status.status+").");

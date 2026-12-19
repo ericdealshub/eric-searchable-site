@@ -788,8 +788,19 @@ html[data-site-theme] body :is(button,a[role="button"],[role="button"],.btn,.but
 html[data-site-theme] body :is(button,a[role="button"],[role="button"],.btn,.button):focus-visible{
  outline:3px solid var(--hub-focus,#8298d2)!important;outline-offset:3px!important;
 }
-/* Homepage hero action is intentionally black with white text in both themes. */
-html body .hero#home .hero-actions>a.btn.btn-primary,
+/* Homepage hero action: bright, welcoming gradient with readable text in every theme. */
+html body .hero#home .hero-actions>a.btn.btn-primary{
+ background:linear-gradient(115deg,#5865f2 0%,#278bcf 55%,#16a6b8 100%)!important;
+ background-color:#365bdb!important;
+ color:#fff!important;-webkit-text-fill-color:#fff!important;
+ border:1px solid #7187f4!important;
+ box-shadow:0 9px 24px rgba(57,91,210,.24),inset 0 1px 0 rgba(255,255,255,.2)!important;
+}
 html body .hero#home .hero-actions>a.btn.btn-primary *{
- background:#000!important;background-image:none!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#000!important;
+ color:#fff!important;-webkit-text-fill-color:#fff!important;
+}
+html body .hero#home .hero-actions>a.btn.btn-primary:hover{
+ background:linear-gradient(115deg,#4656e6 0%,#187dbf 55%,#0c929f 100%)!important;
+ transform:translateY(-2px);
+ box-shadow:0 12px 28px rgba(38,91,190,.32)!important;
 }

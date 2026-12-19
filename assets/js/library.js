@@ -377,6 +377,28 @@
   if(e.target.matches("[data-doc-text-zoom]")){const doc=$("text-document")||$("sheet-document");if(doc){let z=Number(doc.dataset.zoom||100)+(e.target.dataset.docTextZoom==="+"?10:-10);z=Math.max(70,Math.min(180,z));doc.dataset.zoom=z;doc.style.fontSize=z+"%";}}
  });
 
+ // Unified input layer: keyboard, TV remotes, pointer and touch work across preview types.
+ function installLibraryInputControls(){
+  const stage=$("player-stage");stage.tabIndex=0;
+  stage.addEventListener("wheel",e=>{const img=stage.querySelector("[data-view-image]");if(img&&(e.ctrlKey||e.metaKey)){e.preventDefault();const z=Math.max(.25,Math.min(5,Number(img.dataset.zoom||1)*(e.deltaY<0?1.12:1/1.12)));img.dataset.zoom=z;img.style.transform="scale("+z+")";}},{passive:false});
+  stage.addEventListener("dblclick",e=>{const img=e.target.closest("[data-view-image]");if(!img)return;const z=Number(img.dataset.zoom||1)>1.05?1:2;img.dataset.zoom=z;img.style.transform="scale("+z+")";});
+  document.addEventListener("keydown",e=>{
+   const modal=$("player-modal");if(!modal||modal.hidden)return;
+   const target=e.target,tag=(target&&target.tagName||"").toLowerCase(),editing=tag==="input"||tag==="textarea"||tag==="select"||target?.isContentEditable;if(e.key==="Escape"||editing)return;
+   const media=stage.querySelector("video,audio"),pdf=!!pdfDoc,img=stage.querySelector("[data-view-image]"),key=e.key.toLowerCase();
+   if(key===" "||key==="k"){if(media){e.preventDefault();media.paused?media.play().catch(()=>{}):media.pause();}return;}
+   if(key==="n"||key==="p"){e.preventDefault();stepQueue(key==="n"?1:-1);return;}
+   if(key==="f"){e.preventDefault();const el=media||stage.querySelector(".image-canvas")||stage;if(el.requestFullscreen)el.requestFullscreen().catch(()=>{});return;}
+   if(media&&["arrowleft","arrowright"].includes(key)){e.preventDefault();if(Number.isFinite(media.duration))media.currentTime=Math.max(0,Math.min(media.duration,media.currentTime+(key==="arrowright"?10:-10)));return;}
+   if(media&&["arrowup","arrowdown"].includes(key)){e.preventDefault();media.volume=Math.max(0,Math.min(1,media.volume+(key==="arrowup"?.05:-.05)));return;}
+   if(pdf&&["arrowleft","arrowup","pageup"].includes(key)){e.preventDefault();const next=Math.max(1,pdfPage-1);if(next!==pdfPage)setPdfPage(next);return;}
+   if(pdf&&["arrowright","arrowdown","pagedown"].includes(key)){e.preventDefault();const next=Math.min(pdfDoc.numPages,pdfPage+1);if(next!==pdfPage)setPdfPage(next);return;}
+   if(pdf&&(key==="+"||key==="="||key==="-")){e.preventDefault();const next=Math.max(.5,Math.min(3,pdfScale+(key==="-"?-.2:.2)));if(next!==pdfScale&&!pdfRendering){pdfScale=next;pdfRendering=true;(pdfFocusMode?renderFocusedPdfPage():renderPdfPages()).catch(console.error).finally(()=>pdfRendering=false);}return;}
+   if(img&&(key==="+"||key==="="||key==="-")){e.preventDefault();const z=Math.max(.25,Math.min(5,Number(img.dataset.zoom||1)*(key==="-"?1/1.2:1.2)));img.dataset.zoom=z;img.style.transform="scale("+z+")";return;}
+   if(img&&["arrowleft","arrowright","arrowup","arrowdown"].includes(key)){e.preventDefault();img.parentElement.scrollBy({left:key==="arrowleft"?-100:key==="arrowright"?100:0,top:key==="arrowup"?-100:key==="arrowdown"?100:0,behavior:"smooth"});}
+  });
+ }
+ installLibraryInputControls();
  document.addEventListener("fullscreenchange",()=>{const stage=$("player-stage");if(!stage)return;const native=document.fullscreenElement===stage;if(!native&&pdfFocusMode&&stage.classList.contains("pdf-fullscreen-fallback")){stage.classList.remove("pdf-fullscreen-fallback","pdf-reading-mode");pdfFocusMode=false;const exit=$("[data-pdf-exit-fullscreen]");if(exit)exit.hidden=true;}});
  document.addEventListener("webkitfullscreenchange",()=>{const stage=$("player-stage");if(!stage)return;const native=document.webkitFullscreenElement===stage;if(!native&&pdfFocusMode&&stage.classList.contains("pdf-fullscreen-fallback")){stage.classList.remove("pdf-fullscreen-fallback","pdf-reading-mode");pdfFocusMode=false;const exit=$("[data-pdf-exit-fullscreen]");if(exit)exit.hidden=true;}});
  let pdfGestureFrame=0;

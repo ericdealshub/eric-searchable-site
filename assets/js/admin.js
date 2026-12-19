@@ -877,7 +877,8 @@
 
     db = window.supabase.createClient(
       cfg.SUPABASE_URL,
-      cfg.SUPABASE_ANON_KEY
+      cfg.SUPABASE_ANON_KEY,
+      { auth: { storageKey: "erics_web_hub_admin_auth", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
     );
 
     db.auth.getSession()

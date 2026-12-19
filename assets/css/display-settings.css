@@ -420,3 +420,34 @@ html[data-site-theme="light"] body :is(.site-header,.lib-top,.mc-header){backgro
 html[data-site-theme="dark"] body :is(.site-header,.lib-top,.mc-header){background:#0e1829;color:#f7f9ff;border-color:var(--hub-border)}
 /* Preserve intentionally designed media artwork and embedded player surfaces. */
 html[data-site-theme] body :is(.code-window,.code-window pre,.audio-preview,.poster-art,.hero-orb,.window-bar,.player-stage,video,audio,iframe){color:inherit}
+
+
+/* Dark-mode safety net: no inherited black text may disappear on dark surfaces. */
+html[data-site-theme="dark"] body *:not(svg):not(path):not(img):not(video):not(audio):not(canvas):not(iframe):not(.gradient-text):not(.code-purple):not(.code-blue):not(.code-green):not(.code-window):not(.code-window *):not(.audio-preview):not(.audio-preview *):not(.player-stage):not(.player-stage *) {
+ color:#edf3fc!important;
+}
+html[data-site-theme="dark"] body a:not(.btn-primary):not(.primary):not(.mc-library-link),
+html[data-site-theme="dark"] body a:not(.btn-primary):not(.primary):not(.mc-library-link) *{
+ color:#c5d1ff!important;
+}
+html[data-site-theme="dark"] body :is(input,textarea,select,option,button,[role="button"]){
+ color:#f7f9ff!important;
+}
+html[data-site-theme="dark"] body :is(input,textarea,select,option){
+ background-color:#111c2e!important;border-color:#607794!important;
+}
+html[data-site-theme="dark"] body :is(button,[role="button"],.btn,.chip,.tab,.mc-secondary,.btn-ghost,.btn-outline){
+ background-color:#293b56!important;border-color:#607794!important;
+}
+html[data-site-theme="dark"] body :is(button.btn-primary,button.primary,.btn-primary,.primary,.poster-play){
+ background-color:#365b91!important;color:#fff!important;
+}
+html[data-site-theme="dark"] body :is(button.danger,button.mc-danger,.danger,.mc-danger){
+ background-color:#74384a!important;color:#fff!important;
+}
+html[data-site-theme="dark"] body :is(.muted,.hint,.help-text,.description,.subtext,.tiny-note,.admin-footnote,.card-meta,.file-meta,.mc-file-info small,.mc-subtitle,.mc-provider-note,.mc-footer){
+ color:#c4d0e1!important;
+}
+html[data-site-theme="dark"] body .gradient-text{
+ color:transparent!important;-webkit-text-fill-color:transparent!important;
+}

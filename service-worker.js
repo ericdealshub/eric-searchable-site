@@ -6,7 +6,7 @@ self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise
 self.addEventListener("fetch",e=>{
  const r=e.request,u=new URL(r.url);
  if(r.method!=="GET"||u.origin!==self.location.origin||!u.pathname.startsWith(SCOPE))return;
- if(/\\/(rest|auth|storage)\\//.test(u.pathname))return;
+ if(["/rest/","/auth/","/storage/"].some(segment=>u.pathname.includes(segment)))return;
  if(r.mode==="navigate"){e.respondWith(fetch(r).then(res=>{if(res.ok)caches.open(CACHE_NAME).then(c=>c.put(r,res.clone()));return res;}).catch(()=>caches.match(r).then(c=>c||caches.match(SCOPE+"index.html"))));return;}
  e.respondWith(caches.match(r).then(cached=>cached||fetch(r).then(res=>{if(res.ok&&res.type==="basic")caches.open(CACHE_NAME).then(c=>c.put(r,res.clone()));return res;})));
 });

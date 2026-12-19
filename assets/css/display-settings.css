@@ -307,3 +307,56 @@ html[data-site-theme="dark"] body .entry-actions button{background:#293b56!impor
 html[data-site-theme="dark"] body .entry-actions .danger{background:#74384a!important;color:#fff!important}
 html[data-site-theme="dark"] body .admin-footnote{color:#c0ccdc!important}
 html[data-site-theme="light"] body :is(.dashboard-stats>div,.admin-card,.login-panel,.admin-action-card,.bio-editor,.bio-paragraph-item,.upload-box,.file-preview,.form-phase-label,.publish-toggle,.entries-card,.entry-row){color:#243247}
+
+
+/* Homepage — Let's Connect section: explicit readable dark-theme treatment. */
+html[data-site-theme="dark"] body .contact-section{
+ background:#0b1422!important;
+ color:#f3f6fc!important;
+ border-top:1px solid #344761!important;
+}
+html[data-site-theme="dark"] body .contact-section .eyebrow{
+ color:#aebfff!important;
+}
+html[data-site-theme="dark"] body .contact-section h2{
+ color:#f7f9ff!important;
+}
+html[data-site-theme="dark"] body .contact-section h2 .dot{
+ color:#91a7ff!important;
+}
+html[data-site-theme="dark"] body .contact-section .contact-copy{
+ color:#d2dbea!important;
+}
+html[data-site-theme="dark"] body .contact-section .contact-card{
+ display:flex;
+ background:#1b2b42!important;
+ color:#f7f9ff!important;
+ border:1px solid #536b8a!important;
+ box-shadow:0 8px 24px rgba(0,0,0,.28)!important;
+}
+html[data-site-theme="dark"] body .contact-section .contact-card b{
+ color:#ffffff!important;
+}
+html[data-site-theme="dark"] body .contact-section .contact-card small{
+ color:#d5dfed!important;
+}
+html[data-site-theme="dark"] body .contact-section .contact-card>strong{
+ color:#c3d0ff!important;
+}
+html[data-site-theme="dark"] body .contact-section .contact-icon{
+ background:#344d70!important;
+ color:#ffffff!important;
+ border:1px solid #7089ad!important;
+}
+html[data-site-theme="dark"] body .contact-section .contact-card:focus-visible,
+html[data-site-theme="dark"] body .contact-section .contact-card:hover{
+ background:#263c59!important;
+ border-color:#9aadd0!important;
+}
+html[data-site-theme="light"] body .contact-section .contact-card{
+ background:#ffffff!important;
+ color:#243247!important;
+ border:1px solid #d5deea!important;
+}
+html[data-site-theme="light"] body .contact-section .contact-card b{color:#182338!important}
+html[data-site-theme="light"] body .contact-section .contact-card small{color:#58677d!important}

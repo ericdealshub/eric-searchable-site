@@ -41,6 +41,14 @@
   const index=playbackIndex+direction;if(index<0||index>=playbackQueue.length)return;
   playbackIndex=index;await play(playbackQueue[index],null,true);
  }
+ function autoHidePlayerControls(stage,modal){
+  if(!stage)return;
+  let timer=0;
+  const show=()=>{stage.classList.remove("player-controls-hidden");if(modal)modal.classList.remove("player-controls-hidden");clearTimeout(timer);timer=setTimeout(()=>{stage.classList.add("player-controls-hidden");if(modal)modal.classList.add("player-controls-hidden");},3000);};
+  ["pointermove","pointerdown","touchstart","click","keydown"].forEach(type=>stage.addEventListener(type,show,{passive:type==="touchstart"}));
+  if(modal)modal.addEventListener("pointermove",show,{passive:true});
+  stage.addEventListener("focusin",show);stage.addEventListener("focusout",show);show();
+ }
  function mountQueue(){
   const stage=$("player-stage"),bar=queueBar();if(!bar)return;
   stage.insertAdjacentHTML("afterbegin",bar);
@@ -151,6 +159,7 @@
   }catch(e){$("player-stage").innerHTML='<p class="status">'+esc(e.message||"Unable to open this file.")+'</p>';}
   if(isGoogleFile(f)){const stage=$("player-stage");stage.querySelectorAll("video,audio,img").forEach(el=>el.addEventListener("error",()=>showGoogleFallback(f,"The Media Corner player could not decode or load this file. Use Google's embedded player or open the original in Google Drive."),{once:true}));}
   mountQueue();
+  if(mime(f).startsWith("video/"))autoHidePlayerControls($("player-stage"),$("player-modal"));
  }
  async function loadScript(src,test){
   if(test())return;

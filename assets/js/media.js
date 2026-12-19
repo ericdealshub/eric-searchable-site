@@ -156,11 +156,39 @@
     const explainStreamError=async(note,media)=>{note.textContent="Switching to Google's Drive preview…";note.classList.add("mc-preview-warning");const drivePreview="https://drive.google.com/file/d/"+encodeURIComponent(f.external_file_id)+"/preview";const frame=document.createElement("iframe");frame.title=f.name+" — Google Drive preview";frame.src=drivePreview;frame.allow="autoplay; encrypted-media; fullscreen";frame.allowFullscreen=true;frame.style.cssText="width:100%;min-height:420px;border:0;background:#111";media.replaceWith(frame);note.textContent="The Media Corner stream failed. Google's own Drive preview is being used; the original remains in your Google Drive.";const driveLink=document.createElement("a");driveLink.href="https://drive.google.com/file/d/"+encodeURIComponent(f.external_file_id)+"/view";driveLink.target="_blank";driveLink.rel="noopener noreferrer";driveLink.textContent="Open original in Google Drive";driveLink.className="mc-secondary";note.after(driveLink);try{const d=await api("/api/providers/google/diagnose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recordId:f.id})});const detail=[d.stage||"Google check",d.status?"HTTP "+d.status:"",d.message||""].filter(Boolean).join(" — ");if(detail&&d.stage!=="Google Drive and Media Corner stream successful")note.textContent+=" Diagnostic: "+detail;}catch(error){note.textContent+=" The automatic diagnostic could not complete.";}};
     if(m.startsWith("audio/")){p.innerHTML=head+"<audio controls autoplay preload='auto' src='"+esc(url)+"'></audio><p class='mc-preview-note' id='mc-audio-note'>Loading audio…</p>";const audio=p.querySelector("audio"),note=p.querySelector("#mc-audio-note");audio.addEventListener("ended",()=>stepPlaybackQueue(1));audio.addEventListener("error",()=>explainStreamError(note,audio));}
     else if(m.startsWith("video/")){const probe=document.createElement("video"),support=probe.canPlayType(m);p.innerHTML=head+"<small>"+esc(m)+" · "+sizeText(Number(f.size_bytes))+"</small><video controls playsinline preload='auto' src='"+esc(url)+"'></video><p class='mc-preview-note' id='mc-video-note'>"+(support?"Loading video…":"This format may not be supported by this browser.")+"</p><button type='button' class='mc-secondary' data-preview-download='"+esc(f.id)+"'>Download original</button>";const video=p.querySelector("video"),note=p.querySelector("#mc-video-note");video.addEventListener("ended",()=>stepPlaybackQueue(1));video.addEventListener("error",()=>explainStreamError(note,video));autoHideMediaControls(p);}
-    else if(m.startsWith("image/")){p.innerHTML=head+"<img style='max-width:100%;max-height:65vh;display:block;margin:12px auto 0' src='"+esc(url)+"' alt='"+esc(f.name)+"'><p class='mc-preview-note' id='mc-image-note'>Loading image…</p>";const img=p.querySelector("img"),note=p.querySelector("#mc-image-note");img.addEventListener("error",()=>explainStreamError(note,img));}
+    else if(m.startsWith("image/")){p.innerHTML=head+"<div class='mc-image-tools'><button type='button' class='mc-secondary' data-mc-image-zoom='-'>− Zoom</button><button type='button' class='mc-secondary' data-mc-image-zoom='+'>＋ Zoom</button><button type='button' class='mc-secondary' data-mc-image-reset>Reset</button><button type='button' class='mc-secondary' data-mc-image-fullscreen>Fullscreen</button></div><div class='mc-image-viewport'><img data-mc-image data-zoom='1' style='max-width:100%;max-height:75vh;display:block;margin:12px auto 0;transform-origin:center center' src='"+esc(url)+"' alt='"+esc(f.name)+"'></div><p class='mc-preview-note' id='mc-image-note'>Loading image… Pinch or use zoom controls.</p>";const img=p.querySelector("img"),note=p.querySelector("#mc-image-note");img.addEventListener("error",()=>explainStreamError(note,img));}
     else if(m==="application/pdf")p.innerHTML=head+"<iframe title='"+esc(f.name)+"' src='"+esc(url)+"'></iframe>";
     else{window.open(url,"_blank","noopener");closePreview();return;}
     p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"center"});
   }
+  // Device-aware controls for remote/keyboard, pointer and touch preview interaction.
+  function installMediaInputControls(){
+    const player=$("mc-player");player.tabIndex=0;
+    player.addEventListener("wheel",e=>{const img=player.querySelector("[data-mc-image]");if(img&&(e.ctrlKey||e.metaKey)){e.preventDefault();zoomMcImage(e.deltaY<0?1.12:1/1.12);}},{passive:false});
+    player.addEventListener("dblclick",e=>{if(e.target.closest("[data-mc-image]")){const img=player.querySelector("[data-mc-image]");setMcImageZoom(Number(img.dataset.zoom||1)>1.05?1:2);}});
+    player.addEventListener("pointerdown",e=>{const img=e.target.closest("[data-mc-image]");if(!img||e.pointerType==="touch")return;player._mcDrag={x:e.clientX,y:e.clientY,left:player.scrollLeft,top:player.scrollTop};});
+    player.addEventListener("pointermove",e=>{const d=player._mcDrag,img=player.querySelector("[data-mc-image]");if(!d||!img||Number(img.dataset.zoom||1)<=1)return;player.scrollLeft=d.left-(e.clientX-d.x);player.scrollTop=d.top-(e.clientY-d.y);});
+    ["pointerup","pointercancel","pointerleave"].forEach(type=>player.addEventListener(type,()=>{player._mcDrag=null;}));
+    player.addEventListener("touchstart",e=>{if(e.touches.length===2&&player.querySelector("[data-mc-image]")){const a=e.touches[0],b=e.touches[1];player._mcPinch={distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),zoom:Number(player.querySelector("[data-mc-image]").dataset.zoom||1)};}},{passive:true});
+    player.addEventListener("touchmove",e=>{if(e.touches.length!==2||!player._mcPinch)return;e.preventDefault();const a=e.touches[0],b=e.touches[1],distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);setMcImageZoom(Math.max(.5,Math.min(5,player._mcPinch.zoom*distance/player._mcPinch.distance)));},{passive:false});
+    player.addEventListener("touchend",()=>{player._mcPinch=null;},{passive:true});
+    document.addEventListener("keydown",e=>{
+      if(player.hidden||!player.innerHTML)return;
+      const tag=(e.target&&e.target.tagName||"").toLowerCase();if(["input","textarea","select"].includes(tag)||e.target?.isContentEditable)return;
+      const key=e.key.toLowerCase(),media=player.querySelector("video,audio"),img=player.querySelector("[data-mc-image]");
+      if(e.key==="Escape"){closePreview();return;}
+      if(key===" "||key==="k"){if(media){e.preventDefault();media.paused?media.play().catch(()=>{}):media.pause();}return;}
+      if(key==="n"||key==="p"){e.preventDefault();stepPlaybackQueue(key==="n"?1:-1);return;}
+      if(key==="f"){e.preventDefault();const el=media||img||player;if(el.requestFullscreen)el.requestFullscreen().catch(()=>{});return;}
+      if(media&&["arrowleft","arrowright"].includes(key)){e.preventDefault();if(Number.isFinite(media.duration))media.currentTime=Math.max(0,Math.min(media.duration,media.currentTime+(key==="arrowright"?10:-10)));return;}
+      if(media&&["arrowup","arrowdown"].includes(key)){e.preventDefault();media.volume=Math.max(0,Math.min(1,media.volume+(key==="arrowup"?.05:-.05)));return;}
+      if(img&&(key==="+"||key==="="||key==="-")){e.preventDefault();zoomMcImage(key==="-"?1/1.2:1.2);return;}
+      if(img&&["arrowleft","arrowright","arrowup","arrowdown"].includes(key)){e.preventDefault();player.scrollBy({left:key==="arrowleft"?-100:key==="arrowright"?100:0,top:key==="arrowup"?-100:key==="arrowdown"?100:0,behavior:"smooth"});}
+    });
+  }
+  function setMcImageZoom(value){const img=$("mc-player").querySelector("[data-mc-image]");if(!img)return;const z=Math.max(.5,Math.min(5,Number(value)||1));img.dataset.zoom=z;img.style.transform="scale("+z+")";$("mc-player").classList.toggle("mc-image-zoomed",z>1.02);}
+  function zoomMcImage(factor){const img=$("mc-player").querySelector("[data-mc-image]");if(img)setMcImageZoom(Number(img.dataset.zoom||1)*factor);}
+  installMediaInputControls();
   const NOTIFY_PREF = "erics_media_corner_notifications_enabled_v1";
   function notificationsWanted(){
     try{return localStorage.getItem(NOTIFY_PREF)==="true";}catch{return false;}
@@ -520,6 +548,9 @@
   $("mc-player").addEventListener("click",async e=>{
     const shuffle=e.target.closest("[data-queue-shuffle]");if(shuffle){try{await shufflePlaybackQueue();}catch(err){say(err.message,true);}return;}const pick=e.target.closest("[data-queue-index]");if(pick){const index=Number(pick.dataset.queueIndex);if(Number.isInteger(index)&&playbackQueue[index]){playbackIndex=index;try{await openFile(playbackQueue[index],false,true);}catch(err){say(err.message,true);}}return;}const q=e.target.closest("[data-queue-step]");if(q){try{await stepPlaybackQueue(Number(q.dataset.queueStep));}catch(err){say(err.message,true);}return;}
     if(e.target.closest("[data-close-preview]")){closePreview();say("Preview closed.");return;}
+    const zoom=e.target.closest("[data-mc-image-zoom]");if(zoom){zoomMcImage(zoom.dataset.mcImageZoom==="+"?1.2:1/1.2);return;}
+    if(e.target.closest("[data-mc-image-reset]")){setMcImageZoom(1);const img=$("mc-player").querySelector("[data-mc-image]");if(img)img.style.rotate="0deg";return;}
+    if(e.target.closest("[data-mc-image-fullscreen]")){const img=$("mc-player").querySelector("[data-mc-image]");if(img&&img.requestFullscreen)img.requestFullscreen().catch(()=>{});return;}
     const b=e.target.closest("[data-preview-download]");if(!b)return;
     const f=files.find(x=>x.id===b.dataset.previewDownload);if(f)try{await openFile(f,true);}catch(err){say(err.message,true);}
   });

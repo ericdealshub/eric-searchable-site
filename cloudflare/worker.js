@@ -252,6 +252,16 @@ export default {async fetch(request,env){
    if(!save.ok)throw Error("Could not save Backblaze connection: "+(await save.text()).slice(0,240));
    return json({ok:true,bucket:env.B2_BUCKET_NAME,bucketId:auth.bucket.bucketId},200,allowed);
   }
+  if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/upload-url"){
+   const connections=await getBackblazeConnection(env,uid);
+   if(!connections.length)throw Error("Connect your Backblaze B2 bucket first.");
+   const auth=await backblazeAuthorize(env);
+   if(!auth.allowed?.capabilities?.includes("writeFiles"))throw Error("The Backblaze application key needs writeFiles permission.");
+   const r=await fetch(auth.apiUrl+"/b2api/v2/b2_get_upload_url",{method:"POST",headers:{Authorization:auth.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({bucketId:auth.bucket.bucketId})});
+   const d=await r.json().catch(()=>({}));
+   if(!r.ok||!d.uploadUrl||!d.authorizationToken)throw Error(d.message||"Backblaze could not prepare an upload URL.");
+   return json({uploadUrl:d.uploadUrl,authorizationToken:d.authorizationToken,bucket:env.B2_BUCKET_NAME},200,allowed);
+  }
   if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/sync"){
    const connections=await getBackblazeConnection(env,uid);if(!connections.length)throw Error("Connect your Backblaze B2 bucket first.");
    const auth=await backblazeAuthorize(env),results=[],errors=[];

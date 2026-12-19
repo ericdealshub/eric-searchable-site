@@ -132,3 +132,58 @@ html[data-site-theme="dark"] body .mc-danger,
 html[data-site-theme="dark"] body .danger,
 html[data-site-theme="dark"] body .mc-file-actions .danger,
 html[data-site-theme="dark"] body .mc-transfer-actions .mc-remove-task{background:#74384a;color:#fff;border-color:#a85a70}
+
+
+/* Final contrast pass: cover custom buttons and controls in every page/component. */
+html[data-site-theme="dark"] body button,
+html[data-site-theme="dark"] body button *,
+html[data-site-theme="dark"] body [role="button"],
+html[data-site-theme="dark"] body [role="button"] *,
+html[data-site-theme="dark"] body .btn,
+html[data-site-theme="dark"] body .btn *,
+html[data-site-theme="dark"] body .chip,
+html[data-site-theme="dark"] body .chip *,
+html[data-site-theme="dark"] body .tab,
+html[data-site-theme="dark"] body .tab *,
+html[data-site-theme="dark"] body .mc-secondary,
+html[data-site-theme="dark"] body .mc-secondary *{
+  color:#f7f9ff !important;
+  text-shadow:none !important;
+}
+html[data-site-theme="dark"] body button,
+html[data-site-theme="dark"] body [role="button"],
+html[data-site-theme="dark"] body .btn,
+html[data-site-theme="dark"] body .chip,
+html[data-site-theme="dark"] body .tab{
+  background-color:#293b56 !important;
+  border-color:#607794 !important;
+}
+html[data-site-theme="dark"] body button:is(.btn-primary,.primary,.mc-danger,.danger,.btn-danger,.poster-play),
+html[data-site-theme="dark"] body button:is(.btn-primary,.primary,.mc-danger,.danger,.btn-danger,.poster-play) *{
+  color:#ffffff !important;
+}
+html[data-site-theme="dark"] body button:is(.btn-primary,.primary,.poster-play){background-color:#365b91 !important;border-color:#7898c5 !important}
+html[data-site-theme="dark"] body button:is(.mc-danger,.danger,.btn-danger){background-color:#74384a !important;border-color:#b66a7e !important}
+html[data-site-theme="dark"] body button:disabled{background-color:#263246 !important;color:#c0cad8 !important}
+html[data-site-theme="dark"] body :is(.chip.active,.tab.active,.filter-chips .active,.layout-toggle button.active,.mc-view-toggle button.active){background-color:#405d86 !important;color:#ffffff !important}
+html[data-site-theme="dark"] body :is(.menu-toggle,.dialog-close,.profile-photo-dialog-close,.media-viewer-close,.mc-dialog-head button){background:#293b56 !important;color:#ffffff !important;border-color:#607794 !important}
+html[data-site-theme="dark"] body :is(.admin-action-card,.admin-action-card *){color:#f4f7fb !important}
+html[data-site-theme="dark"] body :is(.admin-action-card,.admin-action-card.primary){background:#1c2d46 !important;border-color:#526783 !important}
+html[data-site-theme="dark"] body :is(.entry-actions button,.admin-transfer-actions button,.admin-asset-row button,.profile-photo-controls button){background:#293b56 !important;color:#ffffff !important;border:1px solid #607794 !important}
+html[data-site-theme="dark"] body :is(.mc-file-actions button,.mc-dialog-actions button,.mc-toolbar button,.mc-bulk-tools button){background:#293b56 !important;color:#ffffff !important;border-color:#607794 !important}
+html[data-site-theme="dark"] body :is(.mc-file-actions .mc-danger,.mc-dialog-actions [data-file-action="delete"],.mc-bulk-tools #mc-bulk-delete){background:#74384a !important;color:#ffffff !important}
+html[data-site-theme="dark"] body :is(.mc-breadcrumbs button,.library-breadcrumbs button){color:#dce5ff !important}
+html[data-site-theme="dark"] body :is(.mc-side-link,.mc-side-link *){color:#dce5ef !important}
+html[data-site-theme="dark"] body :is(.mc-side-link.active){background:#405d86 !important;color:#fff !important}
+html[data-site-theme="dark"] body :is(input,textarea,select,option){color:#f7f9ff !important;background-color:#111c2e !important;border-color:#607794 !important}
+html[data-site-theme="dark"] body input::placeholder,
+html[data-site-theme="dark"] body textarea::placeholder{color:#b4c0d2 !important;opacity:1}
+html[data-site-theme="dark"] body :is(.muted,.hint,.help-text,.description,.subtext,.file-meta,.mc-file-info small,.mc-subtitle,.mc-provider-note){color:#c1ccdc !important}
+html[data-site-theme="dark"] body :is(.empty-state,.mc-empty,.form-message,.tiny-note){color:#cbd5e1 !important}
+html[data-site-theme="dark"] body :is(.content-card,.resource-item,.admin-card,.login-panel,.entries-card,.mc-file-entry,.mc-file-folder,.mc-queue-item,.mc-transfer-card){border-color:#3a4d68}
+html[data-site-theme="dark"] body :is(svg,svg *){stroke:currentColor}
+html[data-site-theme="light"] body button,
+html[data-site-theme="light"] body button *,
+html[data-site-theme="light"] body [role="button"],
+html[data-site-theme="light"] body [role="button"] *{color:#182338}
+html[data-site-theme="light"] body button:not(.btn-primary):not(.primary):not(.mc-danger):not(.danger):not(.btn-danger){background-color:#edf1f7;border-color:#c4cedd}

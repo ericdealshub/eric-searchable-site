@@ -179,12 +179,18 @@ export default {async fetch(request,env){
   if(request.method==="POST"&&url.pathname==="/api/providers/google/diagnose"){
    let stage="request_validation",connection=null,file=null;
    async function capture(result){
+    const safe={captured_at:new Date().toISOString(),stage:result.stage||stage,status:result.status||null,message:String(result.message||"").slice(0,500),fileName:result.fileName||file?.name||null,googleMime:result.googleMime||null,contentType:result.contentType||null,contentRange:result.contentRange||null};
+    console.log("MC_GOOGLE_PLAYBACK_DIAGNOSTIC",JSON.stringify(safe));
+    let captureSaved=false,captureSaveStatus=null,captureSaveError=null;
     if(connection?.id){
-     const base=env.SUPABASE_URL.endsWith("/")?env.SUPABASE_URL.slice(0,-1):env.SUPABASE_URL;
-     const safe={captured_at:new Date().toISOString(),stage:result.stage||stage,status:result.status||null,message:String(result.message||"").slice(0,500),fileName:result.fileName||file?.name||null,googleMime:result.googleMime||null,contentType:result.contentType||null,contentRange:result.contentRange||null};
-     await fetch(base+"/rest/v1/hub_storage_connections?id=eq."+encodeURIComponent(connection.id),{method:"PATCH",headers:{...sbHeaders(env),Prefer:"return=minimal"},body:JSON.stringify({last_error:"PLAYBACK_DIAGNOSTIC "+JSON.stringify(safe),updated_at:new Date().toISOString()})}).catch(()=>{});
-    }
-    return json(result,200,allowed);
+     try{
+      const base=env.SUPABASE_URL.endsWith("/")?env.SUPABASE_URL.slice(0,-1):env.SUPABASE_URL;
+      const saved=await fetch(base+"/rest/v1/hub_storage_connections?id=eq."+encodeURIComponent(connection.id),{method:"PATCH",headers:{...sbHeaders(env),Prefer:"return=minimal"},body:JSON.stringify({last_error:"PLAYBACK_DIAGNOSTIC "+JSON.stringify(safe),updated_at:new Date().toISOString()})});
+      captureSaved=saved.ok;captureSaveStatus=saved.status;
+      if(!saved.ok)captureSaveError=(await saved.text().catch(()=>"")).slice(0,500)||saved.statusText;
+     }catch(e){captureSaveError=String(e.message||e).slice(0,500);}
+    }else{captureSaveError="No linked Google connection was available to store this diagnostic.";}
+    return json({...result,captureSaved,captureSaveStatus,captureSaveError},200,allowed);
    }
    try{
     const b=await request.json();stage="library_record_lookup";

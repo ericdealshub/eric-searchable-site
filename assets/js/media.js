@@ -26,14 +26,30 @@
   function createAuthStorage(){return {getItem:async key=>{try{const value=localStorage.getItem(key);if(value)return value;}catch{}try{return sessionStorage.getItem(key);}catch{return null;}},setItem:async(key,value)=>{let saved=false;try{localStorage.setItem(key,value);saved=true;}catch{}try{sessionStorage.setItem(key,value);saved=true;}catch{}if(!saved)throw Error("This browser is blocking site storage. Allow site data for ericdealshub.github.io, then sign in again.");},removeItem:async key=>{try{localStorage.removeItem(key);}catch{}try{sessionStorage.removeItem(key);}catch{}}};}
   function createClient(){if(db)return db;db=window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{storageKey:"erics_web_hub_media_auth",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:createAuthStorage()}});db.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_OUT"&&!session){user=null;$("mc-app").hidden=true;$("mc-login").hidden=false;}});return db;}
   async function accessToken(){const r=await db.auth.getSession();if(r.error)throw r.error;if(!r.data.session)throw Error("Your Media Corner sign-in is no longer available. Sign in again.");return r.data.session.access_token;}
+  async function expireMediaSession(){
+    try{await db.auth.signOut({scope:"local"});}catch{}
+    user=null;
+    $("mc-app").hidden=true;
+    $("mc-login").hidden=false;
+    const message=$("mc-login-message");
+    if(message)message.textContent="Your Media Corner sign-in expired. Sign in again to continue. Saved upload recovery records have been kept.";
+  }
   async function api(path,opts={}){
     if(!API)throw Error("Cloudflare Worker URL is missing. Complete the setup in cloudflare/README.md.");
     const send=jwt=>fetch(API+path,{...opts,headers:{Authorization:"Bearer "+jwt,...(opts.headers||{})}});
     let jwt=await accessToken(),res=await send(jwt),data=await res.json().catch(()=>({}));
-    if(!res.ok&&/sign in again to continue|session is invalid or expired/i.test(String(data.error||""))){
+    const invalidSession=/sign in again to continue|session is invalid or expired|session from session_id claim in jwt does not exist/i;
+    if(!res.ok&&invalidSession.test(String(data.error||""))){
       const refreshed=await db.auth.refreshSession();
-      if(refreshed.error||!refreshed.data.session)throw Error("Media Corner could not refresh your sign-in for this storage request. Sign out of Media Corner and sign in again; your saved upload recovery record is not deleted.");
+      if(refreshed.error||!refreshed.data.session){
+        await expireMediaSession();
+        throw Error("Your Media Corner session no longer exists in Supabase. Sign in to Media Corner again. Your saved upload recovery records have not been deleted.");
+      }
       res=await send(refreshed.data.session.access_token);data=await res.json().catch(()=>({}));
+      if(!res.ok&&invalidSession.test(String(data.error||""))){
+        await expireMediaSession();
+        throw Error("Supabase still rejects the refreshed Media Corner session. Sign in to Media Corner again. Your saved upload recovery records have not been deleted.");
+      }
     }
     if(!res.ok)throw Error(data.error||"Storage request failed ("+res.status+").");
     return data;
@@ -610,7 +626,15 @@
     if(!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY||!window.supabase)throw Error("Supabase configuration is missing.");
     createClient();
     const s=await db.auth.getSession();if(s.error)throw s.error;if(!s.data.session){$("mc-login").hidden=false;$("mc-app").hidden=true;return;}
-    user=s.data.session.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;recoverTransferTasks();renderTransfers();await refresh();
+    let activeSession=s.data.session;
+    let verified=await db.auth.getUser();
+    if(verified.error||!verified.data.user){
+      const renewed=await db.auth.refreshSession();
+      if(renewed.error||!renewed.data.session){await expireMediaSession();return;}
+      activeSession=renewed.data.session;verified=await db.auth.getUser();
+      if(verified.error||!verified.data.user){await expireMediaSession();return;}
+    }
+    user=verified.data.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;recoverTransferTasks();renderTransfers();await refresh();
   }
   $("mc-login-form").addEventListener("submit",async e=>{e.preventDefault();const b=e.currentTarget.querySelector("button");b.disabled=true;try{createClient();const r=await db.auth.signInWithPassword({email:$("mc-email").value.trim(),password:$("mc-password").value});if(r.error)throw r.error;user=r.data.user;await checkAdmin(user);$("mc-login").hidden=true;$("mc-app").hidden=false;recoverTransferTasks();renderTransfers();await refresh();}catch(err){$("mc-login-message").textContent=err.message;}finally{b.disabled=false;}});
   window.addEventListener("beforeunload",e=>{if(document.querySelector('.mc-queue-item[data-active="true"]')){e.preventDefault();e.returnValue="Transfers may stop if you leave this page.";return e.returnValue;}});

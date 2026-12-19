@@ -246,3 +246,64 @@ html[data-site-theme="light"] body :is(
  .mc-storage,.mc-side-storage,.mc-file-dialog,.mc-player
 ) :is(h1,h2,h3,h4,h5,h6,p,span,small,strong,b,em,i,label,a,li,div,button,summary,figcaption){color:#243247 !important}
 html[data-site-theme="light"] body :is(.card-meta,.resource-info,.resource-info small,.entry-kind,.poster-sub,.track-sub,.track-time,.mc-file-info small,.mc-transfer-status,.contact-card small){color:#58677d !important}
+
+
+/* Comprehensive dark-surface and text contrast pass across every page. */
+html[data-site-theme="dark"] body :is(
+ .admin-main,.admin-card,.login-panel,.dashboard-stats>div,.admin-action-card,
+ .bio-editor,.bio-paragraph-item,.upload-box,.file-preview,.form-phase-label,
+ .publish-toggle,.entries-card,.entry-row,.admin-transfer-panel,.admin-asset-panel,
+ .admin-transfer-row,.admin-asset-row,.profile-admin-preview,.showcase-fields,
+ .showcase-fields-title,.saved-media-preview,.saved-media-item,.saved-media-group,
+ .content-dialog,.content-dialog article,.content-dialog section,.content-dialog .dialog-summary,
+ .content-dialog .dialog-text,.resource-row,.resource-item,.media-caption,
+ .content-card,.media-card,.contact-card,.library-folder,.document-card,.photo-card,
+ .music-item,.poster-card,.poster-tile,.track,.mc-file-entry,.mc-file-folder,
+ .mc-queue-item,.mc-transfer-card,.mc-provider-panel,.mc-storage,.mc-side-storage,
+ .mc-upload-panel,.mc-player,.mc-file-dialog,.mc-transfer-manager
+){background-color:#17263c!important;color:#edf3fc!important;border-color:#526783!important}
+html[data-site-theme="dark"] body :is(
+ .admin-card,.login-panel,.admin-action-card,.dashboard-stats>div,.bio-editor,
+ .bio-paragraph-item,.upload-box,.file-preview,.form-phase-label,.publish-toggle,
+ .entries-card,.entry-row,.showcase-fields,.saved-media-preview,.resource-row,
+ .content-card,.media-card,.contact-card,.library-folder,.document-card,.photo-card,
+ .music-item,.poster-card,.poster-tile,.track,.mc-file-entry,.mc-file-folder,
+ .mc-queue-item,.mc-transfer-card,.mc-provider-panel,.mc-storage,.mc-upload-panel
+) *:not(input):not(textarea):not(select):not(option):not(svg):not(path){
+ color:#edf3fc!important;
+}
+html[data-site-theme="dark"] body :is(
+ .admin-card,.login-panel,.admin-action-card,.dashboard-stats>div,.bio-editor,
+ .bio-paragraph-item,.upload-box,.file-preview,.form-phase-label,.publish-toggle,
+ .entries-card,.entry-row,.showcase-fields,.saved-media-preview,.resource-row,
+ .content-card,.media-card,.contact-card,.library-folder,.document-card,.photo-card,
+ .music-item,.poster-card,.poster-tile,.track,.mc-file-entry,.mc-file-folder,
+ .mc-queue-item,.mc-transfer-card,.mc-provider-panel,.mc-storage,.mc-upload-panel
+) :is(small,.muted,.hint,.help-text,.description,.subtext,.tiny-note,.admin-footnote,
+.card-meta,.entry-kind,.entry-row small,.form-phase-label,.track-sub,.track-time,
+.mc-file-info small,.mc-provider-note,.mc-transfer-status){
+ color:#c4d0e1!important;
+}
+html[data-site-theme="dark"] body .admin-action-card .admin-action-icon{
+ background:#405d86!important;color:#fff!important;border:1px solid #7894bb!important;
+}
+html[data-site-theme="dark"] body .admin-action-card .admin-action-arrow{color:#c9d5ff!important}
+html[data-site-theme="dark"] body .dashboard-stats strong{color:#fff!important}
+html[data-site-theme="dark"] body .form-phase-actions{border-color:#405572!important}
+html[data-site-theme="dark"] body .publish-toggle{background:#223650!important}
+html[data-site-theme="dark"] body .upload-box input{background:transparent!important}
+html[data-site-theme="dark"] body .file-preview{background:#203654!important}
+html[data-site-theme="dark"] body .bio-paragraph-item textarea,
+html[data-site-theme="dark"] body .stack-form :is(input,textarea,select){
+ background:#0d192b!important;color:#f7f9ff!important;border-color:#607794!important;
+}
+html[data-site-theme="dark"] body .stack-form label,
+html[data-site-theme="dark"] body .bio-paragraph-item label,
+html[data-site-theme="dark"] body .bio-editor-heading b{color:#f1f5fb!important}
+html[data-site-theme="dark"] body .stack-form input::placeholder,
+html[data-site-theme="dark"] body .stack-form textarea::placeholder{color:#aebbd0!important}
+html[data-site-theme="dark"] body .entry-row{border-bottom-color:#405572!important}
+html[data-site-theme="dark"] body .entry-actions button{background:#293b56!important;color:#fff!important;border-color:#607794!important}
+html[data-site-theme="dark"] body .entry-actions .danger{background:#74384a!important;color:#fff!important}
+html[data-site-theme="dark"] body .admin-footnote{color:#c0ccdc!important}
+html[data-site-theme="light"] body :is(.dashboard-stats>div,.admin-card,.login-panel,.admin-action-card,.bio-editor,.bio-paragraph-item,.upload-box,.file-preview,.form-phase-label,.publish-toggle,.entries-card,.entry-row){color:#243247}

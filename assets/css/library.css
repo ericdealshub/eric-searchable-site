@@ -377,3 +377,8 @@ html,body{width:100%;overflow-x:clip}
 /* Consistent keyboard, remote and pointer preview support */
 .player-stage:focus-visible{outline:2px solid #e8c879;outline-offset:3px}
 .player-stage [data-view-image]{cursor:grab;touch-action:pan-x pan-y}
+
+/* Keyboard, pointer and remote-device focus states */
+.player-stage:focus-visible{outline:2px solid #b9a7ff;outline-offset:3px}
+.player-stage button:focus-visible,.document-tools button:focus-visible{outline:2px solid #b9a7ff;outline-offset:3px}
+.text-document{overscroll-behavior:contain;scroll-behavior:smooth}

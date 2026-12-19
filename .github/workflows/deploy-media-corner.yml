@@ -1,4 +1,4 @@
-name: Deploy Eric's Media Corner Worker
+name: Deploy Eric's Media Corner Worker # deploy pipeline
 
 on:
   workflow_dispatch:

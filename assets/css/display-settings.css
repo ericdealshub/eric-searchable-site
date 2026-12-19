@@ -576,3 +576,68 @@ html[data-site-theme] body :is(button,[role="button"],.btn,.button):disabled{
 html[data-site-theme] body :is(button,[role="button"],.btn,.button):focus-visible{
   outline:3px solid var(--hub-focus)!important;outline-offset:3px!important;
 }
+
+
+/* December 2026 comfort pass: softer light surfaces and restrained eye tint. */
+html[data-site-theme="light"]{
+ color-scheme:light;
+ --hub-page:#eae9e4;
+ --hub-surface:#f1f0eb;
+ --hub-surface-raised:#e7e6e0;
+ --hub-surface-muted:#e2e1da;
+ --hub-text:#343a43;
+ --hub-text-strong:#252b33;
+ --hub-text-muted:#60666e;
+ --hub-link:#40558e;
+ --hub-border:#d0d0c8;
+ --hub-control:#e2e3df;
+ --hub-control-text:#303640;
+ --hub-focus:#6478a5;
+}
+html[data-site-theme="light"] body,
+html[data-site-theme="light"] body #lib-app,
+html[data-site-theme="light"] body .lib-login{
+ background-color:#eae9e4!important;
+ color:#343a43!important;
+}
+html[data-site-theme="light"] body :is(.site-header,.lib-top,.mc-header){
+ background:#e6e5df!important;
+ color:#252b33!important;
+ border-color:#d0d0c8!important;
+}
+html[data-site-theme="light"] body :is(.content-card,.resource-item,.media-card,.contact-card,.showcase-action,.admin-card,.entries-card,.admin-action-card,.login-panel,.login-form,.bio-editor,.bio-paragraph-item,.upload-box,.file-preview,.folder-upload-panel,.admin-transfer-panel,.admin-asset-panel,.admin-transfer-row,.admin-asset-row,.poster-card,.poster-tile,.track,.library-folder,.document-card,.photo-card,.music-item,.mc-login,.mc-upload-panel,.mc-files-list,.mc-file-manager,.mc-file-entry,.mc-file-folder,.mc-queue-item,.mc-transfer-card,.mc-provider-panel,.mc-storage,.mc-side-storage,.mc-file-dialog,.mc-player,.player-modal,.dashboard-stats>div){
+ background-color:#f1f0eb!important;
+ color:#343a43!important;
+ border-color:#d0d0c8!important;
+}
+html[data-site-theme="light"] body :is(input,textarea,select,option){
+ background-color:#e5e4de!important;
+ color:#303640!important;
+ border-color:#c9c9c1!important;
+}
+html[data-site-theme="light"] body :is(p,small,label,li,dd,dt,figcaption,.muted,.hint,.help-text,.description,.subtext,.section-copy,.section-note,.card-meta,.file-meta,.empty-state,.status,.mc-subtitle,.mc-provider-note,.mc-footer){
+ color:#60666e!important;
+}
+html[data-site-theme="light"] body :is(button,a[role="button"],[role="button"],.btn,.button,.chip,.tab,input[type="button"],input[type="submit"],input[type="reset"]):not(.btn-primary):not(.primary):not(.mc-primary):not(.poster-play):not(.danger):not(.mc-danger):not(.btn-danger){
+ background-color:#dedfd9!important;
+ color:#303640!important;
+ border-color:#c3c6c0!important;
+ -webkit-text-fill-color:#303640!important;
+}
+html[data-site-theme="light"] body :is(.btn-primary,.primary,.mc-primary,.poster-play,a.btn-primary,a.primary,input[type="submit"]){
+ background-color:#405b83!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#7186a7!important;
+}
+html[data-site-theme="light"] body :is(.danger,.mc-danger,.btn-danger){
+ background-color:#874b58!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#b27b85!important;
+}
+html[data-site-theme="light"] #hub-display-panel{
+ background:#e9e8e2!important;color:#303640!important;border-color:#c9c9c1!important;
+}
+html[data-site-theme="light"] #hub-display-panel select{
+ background:#dfded8!important;color:#303640!important;border-color:#c3c3bb!important;
+}
+html[data-site-theme="light"] #hub-display-panel p{color:#60666e!important}
+#hub-eye-overlay{background:#e9b96c!important;mix-blend-mode:soft-light!important;transition:opacity .25s ease}
+html[data-eye-protection="low"] #hub-eye-overlay{opacity:.055!important}
+html[data-eye-protection="medium"] #hub-eye-overlay{opacity:.10!important}
+html[data-eye-protection="high"] #hub-eye-overlay{opacity:.16!important}

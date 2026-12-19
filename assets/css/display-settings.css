@@ -781,11 +781,11 @@ html[data-site-theme] body :is(.danger,.mc-danger,.btn-danger,button.danger,butt
 html[data-site-theme] body :is(button,a[role="button"],[role="button"],.btn,.button,.chip,.tab,.outline) :is(span,b,strong,small,i,em){
  color:inherit!important;-webkit-text-fill-color:currentColor!important;
 }
-html[data-site-theme] body :is(button,a[role="button"],[role="button],.btn,.button):disabled,
-html[data-site-theme] body :is(button,a[role="button"],[role="button],.btn,.button)[aria-disabled="true"]{
+html[data-site-theme] body :is(button,a[role="button"],[role="button"],.btn,.button):disabled,
+html[data-site-theme] body :is(button,a[role="button"],[role="button"],.btn,.button)[aria-disabled="true"]{
  background:#68758a!important;color:#fff!important;-webkit-text-fill-color:#fff!important;border-color:#8995a8!important;opacity:.9;
 }
-html[data-site-theme] body :is(button,a[role="button"],[role="button],.btn,.button):focus-visible{
+html[data-site-theme] body :is(button,a[role="button"],[role="button"],.btn,.button):focus-visible{
  outline:3px solid var(--hub-focus,#8298d2)!important;outline-offset:3px!important;
 }
 /* Homepage hero action is intentionally black with white text in both themes. */

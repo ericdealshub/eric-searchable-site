@@ -96,3 +96,39 @@ html[data-site-theme="dark"] body input::placeholder,html[data-site-theme="dark"
 html[data-site-theme="dark"] body :is(.eyebrow,.mc-kicker){color:#b8adff}
 html[data-site-theme="dark"] body :is(.pulse,.live-dot,.dot){color:#9cafff}
 html[data-site-theme="dark"] body :is(.code-window,.code-window pre,.code-window span,.code-status){color:inherit}
+
+
+/* Dark theme: repair low-contrast and default-white action buttons. */
+html[data-site-theme="dark"] body button{color:#f4f7fb}
+html[data-site-theme="dark"] body button:not(.btn-primary):not(.primary):not(.mc-danger):not(.danger):not(.poster-play):not(#hub-display-toggle):not(#hub-display-close):not(.mc-side-link):not(.layout-toggle button):not(.mc-view-toggle button):not(.library-breadcrumbs button):not(.mc-breadcrumbs button):not(.mc-login button):not(.office-consent button){
+ background-color:#26364e;color:#f4f7fb;border-color:#526783
+}
+html[data-site-theme="dark"] body .entry-actions button,
+html[data-site-theme="dark"] body .admin-transfer-actions button,
+html[data-site-theme="dark"] body .admin-asset-row button,
+html[data-site-theme="dark"] body .profile-photo-controls button{
+ background:#26364e!important;color:#f4f7fb!important;border:1px solid #526783!important
+}
+html[data-site-theme="dark"] body .btn-ghost,
+html[data-site-theme="dark"] body .btn-outline,
+html[data-site-theme="dark"] body .outline{background:#26364e;color:#f4f7fb;border-color:#647894}
+html[data-site-theme="dark"] body .mc-secondary{background:#26364e;color:#f4f7fb;border-color:#526783}
+html[data-site-theme="dark"] body .mc-side-link{color:#c8d4e6}
+html[data-site-theme="dark"] body .mc-side-link.active{background:#30466b;color:#fff;border-color:#526b91}
+html[data-site-theme="dark"] body .layout-toggle button,
+html[data-site-theme="dark"] body .mc-view-toggle button{background:transparent;color:#cbd5e1}
+html[data-site-theme="dark"] body .layout-toggle button.active,
+html[data-site-theme="dark"] body .mc-view-toggle button.active{background:#40577c;color:#fff}
+html[data-site-theme="dark"] body .library-breadcrumbs button{color:#f0d38a}
+html[data-site-theme="dark"] body .library-breadcrumbs button:first-child{background:#26364e;color:#fff}
+html[data-site-theme="dark"] body .mc-breadcrumbs button{background:transparent;color:#b9c5ff}
+html[data-site-theme="dark"] body button:disabled{color:#aab6c8;opacity:.65}
+html[data-site-theme="dark"] body button:focus-visible,
+html[data-site-theme="dark"] body a:focus-visible,
+html[data-site-theme="dark"] body input:focus-visible,
+html[data-site-theme="dark"] body select:focus-visible,
+html[data-site-theme="dark"] body textarea:focus-visible{outline:2px solid #aebaff;outline-offset:2px}
+html[data-site-theme="dark"] body .mc-danger,
+html[data-site-theme="dark"] body .danger,
+html[data-site-theme="dark"] body .mc-file-actions .danger,
+html[data-site-theme="dark"] body .mc-transfer-actions .mc-remove-task{background:#74384a;color:#fff;border-color:#a85a70}

@@ -368,3 +368,8 @@ html,body{width:100%;overflow-x:clip}
 .library-breadcrumbs .folder-layout-toggle{flex:0 0 auto;margin-left:auto}
 .library-breadcrumbs .folder-layout-toggle button{min-width:31px;height:29px;padding:4px 8px}
 @media(max-width:420px){.library-breadcrumbs{align-items:flex-start}.library-breadcrumbs .folder-layout-toggle{margin-left:auto}}
+
+
+/* Auto-hide playback chrome after three seconds; tap or move to reveal. */
+.player-top,.player-foot,.player-stage .media-tools,.player-stage .audio-player-tools,.player-stage .image-view-tools,.player-stage .player-adjustments,.player-stage .gesture-hint,.player-stage .hub-play-queue{transition:opacity .22s ease,visibility .22s ease}
+.player-modal.player-controls-hidden>.player-top,.player-modal.player-controls-hidden>.player-foot,.player-stage.player-controls-hidden .media-tools,.player-stage.player-controls-hidden .audio-player-tools,.player-stage.player-controls-hidden .image-view-tools,.player-stage.player-controls-hidden .player-adjustments,.player-stage.player-controls-hidden .gesture-hint,.player-stage.player-controls-hidden .hub-play-queue{opacity:0;visibility:hidden;pointer-events:none}

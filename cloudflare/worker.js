@@ -34,11 +34,11 @@ async function backblazeAuthorize(env){
  return {...data,bucket};
 }
 async function getBackblazeConnection(env,uid,id){
- const base=env.SUPABASE_URL.replace(/\\/$/,""),url=base+"/rest/v1/hub_storage_connections?select=*&user_id=eq."+encodeURIComponent(uid)+"&provider=eq.backblaze_b2"+(id?"&id=eq."+encodeURIComponent(id):"")+"&status=eq.connected";
+ const base=env.SUPABASE_URL.replace(/\/$/,""),url=base+"/rest/v1/hub_storage_connections?select=*&user_id=eq."+encodeURIComponent(uid)+"&provider=eq.backblaze_b2"+(id?"&id=eq."+encodeURIComponent(id):"")+"&status=eq.connected";
  const r=await fetch(url,{headers:sbHeaders(env)});if(!r.ok)throw Error("Could not load Backblaze B2 connection.");const rows=await r.json();return id?(rows[0]||null):rows;
 }
 async function backblazeFileRow(env,uid,rowId){
- const base=env.SUPABASE_URL.replace(/\\/$/,""),r=await fetch(base+"/rest/v1/hub_private_files?select=*&user_id=eq."+encodeURIComponent(uid)+"&storage_provider=eq.backblaze_b2&id=eq."+encodeURIComponent(rowId),{headers:sbHeaders(env)});
+ const base=env.SUPABASE_URL.replace(/\/$/,""),r=await fetch(base+"/rest/v1/hub_private_files?select=*&user_id=eq."+encodeURIComponent(uid)+"&storage_provider=eq.backblaze_b2&id=eq."+encodeURIComponent(rowId),{headers:sbHeaders(env)});
  if(!r.ok)throw Error("Could not verify this Backblaze B2 library entry.");const rows=await r.json();if(!rows[0])throw Error("This Backblaze B2 entry is no longer in your library. Sync Backblaze again.");return rows[0];
 }
 async function syncBackblazeBucket(env,uid,connection,auth){
@@ -54,7 +54,7 @@ async function syncBackblazeBucket(env,uid,connection,auth){
   const bits=String(x.fileName||"").split("/").filter(Boolean),name=bits.pop()||"Untitled",path=["Backblaze B2",env.B2_BUCKET_NAME,bits.join("/")].filter(Boolean).join("/");
   return {user_id:uid,name,folder_path:path,object_key:null,mime_type:x.contentType||"application/octet-stream",size_bytes:Number(x.contentLength)||0,last_modified:x.uploadTimestamp?Number(x.uploadTimestamp):null,storage_provider:"backblaze_b2",external_file_id:x.fileId,external_url:null,provider_connection_id:connection.id,provider_metadata:{bucketName:env.B2_BUCKET_NAME,fileName:x.fileName||"",accountId:auth.accountId},is_published:false};
  });
- const base=env.SUPABASE_URL.replace(/\\/$/,"");
+ const base=env.SUPABASE_URL.replace(/\/$/,"");
  for(let i=0;i<rows.length;i+=250){
   const r=await fetch(base+"/rest/v1/hub_private_files?on_conflict=user_id,storage_provider,provider_connection_id,external_file_id",{method:"POST",headers:{...sbHeaders(env),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rows.slice(i,i+250))});
   if(!r.ok)throw Error("Could not save Backblaze file index: "+(await r.text()).slice(0,240));
@@ -242,7 +242,7 @@ export default {async fetch(request,env){
 
 
   if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/connect"){
-   const auth=await backblazeAuthorize(env),base=env.SUPABASE_URL.replace(/\\/$/,"");
+   const auth=await backblazeAuthorize(env),base=env.SUPABASE_URL.replace(/\/$/,"");
    const save=await fetch(base+"/rest/v1/hub_storage_connections?on_conflict=user_id,provider,external_account_id",{method:"POST",headers:{...sbHeaders(env),Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({user_id:uid,provider:"backblaze_b2",external_account_id:auth.bucket.bucketId,account_email:null,display_name:env.B2_BUCKET_NAME,encrypted_credentials:null,credential_key_version:"cloudflare-secret-v1",scopes:["readFiles","writeFiles"],status:"connected",last_error:null,updated_at:new Date().toISOString()})});
    if(!save.ok)throw Error("Could not save Backblaze connection: "+(await save.text()).slice(0,240));
    return json({ok:true,bucket:env.B2_BUCKET_NAME,bucketId:auth.bucket.bucketId},200,allowed);

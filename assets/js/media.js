@@ -84,19 +84,19 @@
   async function bulkMove(){const ids=Array.from(selectedIds);if(!ids.length)return;const destination=prompt("Move "+ids.length+" selected files to a folder path. Enter a new folder name/path to create it automatically, or leave blank for the root folder:",folder||"");if(destination===null)return;const clean=destination.split("/").filter(part=>part&&part!=="."&&part!=="..").join("/");const chosen=files.filter(f=>ids.includes(String(f.id)));say("Moving "+chosen.length+" files…");$("mc-bulk-delete").disabled=$("mc-bulk-move").disabled=true;try{let next=0,errors=[];async function worker(){while(next<chosen.length){const f=chosen[next++];try{await moveOneFile(f,clean);}catch(e){errors.push(f.name+": "+e.message);}}}await Promise.all(Array.from({length:Math.min(4,chosen.length)},worker));setSelectionMode(false);await refresh();say(errors.length?"Moved with "+errors.length+" error(s): "+errors.slice(0,2).join("; "):"Moved "+chosen.length+" files to "+(clean||"the root folder")+".",errors.length>0);}finally{$("mc-bulk-delete").disabled=$("mc-bulk-move").disabled=false;}}
 
   function buildPlaybackQueue(file){
-    const kind=mimeOf(file).split("/")[0];
-    if(kind!=="audio"&&kind!=="video"){playbackQueue=[file];playbackIndex=0;return;}
+    const rawKind=mimeOf(file).split("/")[0],kind=rawKind==="audio"||rawKind==="video"?rawKind:rawKind==="image"?"image":"document";
+    const sameType=f=>kind==="document"?!/^(audio|video|image)\//.test(mimeOf(f)):mimeOf(f).startsWith(kind+"/");
     const q=$("mc-search").value.toLowerCase().trim(),inFolder=f=>!folder||f.folder_path===folder||f.folder_path.startsWith(folder+"/");
-    let pool=files.filter(f=>inFolder(f)&&(f.name+" "+f.folder_path).toLowerCase().includes(q)&&(category==="all"||(category==="document"?!/^(audio|video|image)\//.test(mimeOf(f)):mimeOf(f).startsWith(category+"/")))&&mimeOf(f).startsWith(kind+"/"));
+    let pool=files.filter(f=>inFolder(f)&&(f.name+" "+f.folder_path).toLowerCase().includes(q)&&(category==="all"||(category==="document"?!/^(audio|video|image)\//.test(mimeOf(f)):mimeOf(f).startsWith(category+"/")))&&sameType(f));
     const sort=$("mc-sort").value;
     pool.sort((a,b)=>sort==="size"?Number(b.size_bytes)-Number(a.size_bytes):sort==="newest"?new Date(b.created_at)-new Date(a.created_at):sort==="type"?mimeOf(a).localeCompare(mimeOf(b)):a.name.localeCompare(b.name));
     if(!pool.some(x=>String(x.id)===String(file.id)))pool.unshift(file);
     playbackQueue=pool;playbackIndex=pool.findIndex(x=>String(x.id)===String(file.id));
   }
   function queueControls(file){
-    if(!["audio","video"].includes(mimeOf(file).split("/")[0]))return "";
+    
     const prev=playbackQueue[playbackIndex-1],next=playbackQueue[playbackIndex+1];
-    const items=playbackQueue.map((f,i)=>"<button type='button' data-queue-index='"+i+"' "+(i===playbackIndex?"aria-current='true'":"")+" style='display:flex;width:100%;gap:9px;align-items:center;text-align:left;padding:9px 10px;border:0;border-radius:8px;background:"+(i===playbackIndex?"#29466d":"transparent")+";color:#e7eef9'><span style='min-width:22px'>"+(i===playbackIndex?"▶":(i+1)+".")+"</span><span style='overflow-wrap:anywhere;flex:1'>"+esc(f.name)+"</span><small>"+esc(mimeOf(f).split("/")[0])+"</small></button>").join("");
+    const items=playbackQueue.map((f,i)=>"<button type='button' data-queue-index='"+i+"' "+(i===playbackIndex?"aria-current='true'":"")+" style='display:flex;width:100%;gap:9px;align-items:center;text-align:left;padding:9px 10px;border:0;border-radius:8px;background:"+(i===playbackIndex?"#29466d":"transparent")+";color:#e7eef9'><span style='min-width:22px'>"+(i===playbackIndex?"▶":(i+1)+".")+"</span><span style='overflow-wrap:anywhere;flex:1'>"+esc(f.name)+"</span><small>"+esc(mimeOf(f).split("/")[0]==="image"?"PHOTO":/^(audio|video)\//.test(mimeOf(f))?mimeOf(f).split("/")[0].toUpperCase():"DOCUMENT")+"</small></button>").join("");
     return "<div class='mc-playback-queue' style='display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:10px;margin-bottom:12px;background:#17243a;border:1px solid #344765;border-radius:12px;font-size:11px'><button type='button' class='mc-secondary' data-queue-step='-1' "+(!prev?"disabled":"")+">⏮ Previous</button><span style='flex:1;text-align:center;overflow-wrap:anywhere'>QUEUE "+(playbackIndex+1)+" / "+playbackQueue.length+(next?" · Up next: "+esc(next.name):" · End of queue")+"</span><button type='button' class='mc-secondary' data-queue-shuffle>🔀 Shuffle</button><button type='button' class='mc-secondary' data-queue-step='1' "+(!next?"disabled":"")+">Next ⏭</button><details style='flex-basis:100%;margin-top:5px'><summary style='cursor:pointer;padding:7px'>☷ Choose from queue ("+playbackQueue.length+")</summary><div style='max-height:240px;overflow-y:auto;margin-top:6px;border-top:1px solid #344765;padding-top:5px'>"+items+"</div></details></div>";
   }
   async function shufflePlaybackQueue(){

@@ -273,6 +273,13 @@ export default {async fetch(request,env){
    if(!started.ok||!d.fileId)throw Error(d.message||"Backblaze could not start the large-file upload.");
    return json({fileId:d.fileId,name:parts.pop()||rawName,parts,relative,size},200,allowed);
   }
+  if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/upload-resume"){
+   const b=await request.json(),fileId=String(b.fileId||"");if(!fileId)throw Error("Missing Backblaze upload ID.");
+   const connections=await getBackblazeConnection(env,uid);if(!connections.length)throw Error("Connect your Backblaze B2 bucket first.");
+   const auth=await backblazeAuthorize(env),listed=await fetch(auth.apiUrl+"/b2api/v2/b2_list_parts",{method:"POST",headers:{Authorization:auth.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({fileId,maxPartCount:10000})}),data=await listed.json().catch(()=>({}));
+   if(!listed.ok)throw Error(data.message||"Could not recover the Backblaze upload session.");
+   return json({fileId,parts:(data.parts||[]).map(p=>({partNumber:p.partNumber,contentSha1:p.contentSha1,contentLength:p.contentLength})),nextPartNumber:data.nextPartNumber||null},200,allowed);
+  }
   if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/upload-part"){
    const fileId=url.searchParams.get("fileId")||"",partNumber=Number(url.searchParams.get("partNumber")),sha1=url.searchParams.get("sha1")||"";
    if(!fileId||!Number.isInteger(partNumber)||partNumber<1||partNumber>10000||!/^[a-f0-9]{40}$/i.test(sha1))throw Error("Invalid Backblaze part details.");
@@ -309,6 +316,17 @@ export default {async fetch(request,env){
    if(!start.ok){const e=await start.json().catch(()=>({}));throw Error(e.error?.message||"Google Drive could not start the upload ("+start.status+").");}
    const session=start.headers.get("Location");if(!session)throw Error("Google Drive did not return an upload session.");
    return json({session,name,parts,connectionId:connection.id,account:connection.account_email||connection.display_name||"Google Drive",mime,size},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/providers/google/upload-status"){
+   const b=await request.json(),session=String(b.session||""),size=Number(b.size);
+   let target;try{target=new URL(session);}catch{throw Error("Invalid Google Drive resumable session.");}
+   if(target.protocol!=="https:"||!/(^|\\.)googleapis\\.com$/i.test(target.hostname)||!Number.isSafeInteger(size)||size<1)throw Error("Invalid Google Drive resumable session details.");
+   const status=await fetch(target.href,{method:"PUT",headers:{"Content-Length":"0","Content-Range":"bytes */"+size}});
+   const raw=await status.text().catch(()=>"");let file={};try{file=raw?JSON.parse(raw):{};}catch{}
+   if(status.status===308){return json({status:308,range:status.headers.get("Range")||"",offset:(()=>{const m=(status.headers.get("Range")||"").match(/bytes=0-(\\d+)/i);return m?Number(m[1])+1:0;})()},200,allowed);}
+   if(status.status===200||status.status===201)return json({status:status.status,offset:size,file},200,allowed);
+   if(status.status===404||status.status===410)return json({expired:true,status:status.status},200,allowed);
+   throw Error(file.error?.message||raw.slice(0,300)||"Could not recover Google Drive upload progress ("+status.status+").");
   }
   if(request.method==="POST"&&url.pathname==="/api/providers/google/upload-finish"){
    const b=await request.json(),connection=await getGoogleConnection(env,uid,String(b.connectionId||""));if(!connection)throw Error("Google Drive account is no longer connected.");

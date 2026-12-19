@@ -96,7 +96,12 @@
   function queueControls(file){
     if(!["audio","video"].includes(mimeOf(file).split("/")[0]))return "";
     const prev=playbackQueue[playbackIndex-1],next=playbackQueue[playbackIndex+1];
-    return "<div class='mc-playback-queue' style='display:flex;align-items:center;justify-content:space-between;gap:7px;padding:10px;margin-bottom:12px;background:#17243a;border:1px solid #344765;border-radius:12px;font-size:11px'><button type='button' class='mc-secondary' data-queue-step='-1' "+(!prev?"disabled":"")+">⏮ Previous</button><span style='flex:1;text-align:center;overflow-wrap:anywhere'>QUEUE "+(playbackIndex+1)+" / "+playbackQueue.length+(next?" · Up next: "+esc(next.name):" · End of queue")+"</span><button type='button' class='mc-secondary' data-queue-step='1' "+(!next?"disabled":"")+">Next ⏭</button></div>";
+    return "<div class='mc-playback-queue' style='display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:10px;margin-bottom:12px;background:#17243a;border:1px solid #344765;border-radius:12px;font-size:11px'><button type='button' class='mc-secondary' data-queue-step='-1' "+(!prev?"disabled":"")+">⏮ Previous</button><span style='flex:1;text-align:center;overflow-wrap:anywhere'>QUEUE "+(playbackIndex+1)+" / "+playbackQueue.length+(next?" · Up next: "+esc(next.name):" · End of queue")+"</span><button type='button' class='mc-secondary' data-queue-shuffle>🔀 Shuffle</button><button type='button' class='mc-secondary' data-queue-step='1' "+(!next?"disabled":"")+">Next ⏭</button></div>";
+  }
+  async function shufflePlaybackQueue(){
+    if(playbackQueue.length<2)return;
+    for(let i=playbackQueue.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[playbackQueue[i],playbackQueue[j]]=[playbackQueue[j],playbackQueue[i]];}
+    playbackIndex=0;await openFile(playbackQueue[0],false,true);
   }
   async function stepPlaybackQueue(direction){
     const next=playbackIndex+direction;if(next<0||next>=playbackQueue.length)return;
@@ -505,7 +510,7 @@
   $("mc-refresh").addEventListener("click",()=>refresh().catch(e=>say(e.message,true)));
   $("mc-logout").addEventListener("click",async()=>{await db.auth.signOut();location.reload();});
   $("mc-player").addEventListener("click",async e=>{
-    const q=e.target.closest("[data-queue-step]");if(q){try{await stepPlaybackQueue(Number(q.dataset.queueStep));}catch(err){say(err.message,true);}return;}
+    const shuffle=e.target.closest("[data-queue-shuffle]");if(shuffle){try{await shufflePlaybackQueue();}catch(err){say(err.message,true);}return;}const q=e.target.closest("[data-queue-step]");if(q){try{await stepPlaybackQueue(Number(q.dataset.queueStep));}catch(err){say(err.message,true);}return;}
     if(e.target.closest("[data-close-preview]")){closePreview();say("Preview closed.");return;}
     const b=e.target.closest("[data-preview-download]");if(!b)return;
     const f=files.find(x=>x.id===b.dataset.previewDownload);if(f)try{await openFile(f,true);}catch(err){say(err.message,true);}

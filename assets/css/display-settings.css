@@ -730,3 +730,27 @@ html body :is(
  fill:#fff!important;
  stroke:#fff!important;
 }
+
+
+/* Final explicit homepage CTA contrast guard: applies in every theme and state. */
+html body main .hero#home .hero-actions > a.btn.btn-primary,
+html body main .hero#home .hero-actions > a.btn.btn-primary:link,
+html body main .hero#home .hero-actions > a.btn.btn-primary:visited,
+html body main .hero#home .hero-actions > a.btn.btn-primary:hover,
+html body main .hero#home .hero-actions > a.btn.btn-primary:focus,
+html body main .hero#home .hero-actions > a.btn.btn-primary:active{
+ background:#000!important;
+ background-color:#000!important;
+ background-image:none!important;
+ color:#fff!important;
+ -webkit-text-fill-color:#fff!important;
+ border-color:#000!important;
+}
+html body main .hero#home .hero-actions > a.btn.btn-primary span,
+html body main .hero#home .hero-actions > a.btn.btn-primary span::before,
+html body main .hero#home .hero-actions > a.btn.btn-primary span::after{
+ color:#fff!important;
+ -webkit-text-fill-color:#fff!important;
+ fill:#fff!important;
+ stroke:#fff!important;
+}

@@ -187,3 +187,62 @@ html[data-site-theme="light"] body button *,
 html[data-site-theme="light"] body [role="button"],
 html[data-site-theme="light"] body [role="button"] *{color:#182338}
 html[data-site-theme="light"] body button:not(.btn-primary):not(.primary):not(.mc-danger):not(.danger):not(.btn-danger){background-color:#edf1f7;border-color:#c4cedd}
+
+
+/* Card readability: explicitly style both card surfaces and every text layer inside them. */
+html[data-site-theme="dark"] body :is(
+ .content-card,.resource-item,.media-card,.contact-card,.showcase-action,
+ .saved-media-item,.saved-media-entry,.entry-row,.admin-card,.entries-card,
+ .admin-action-card,.login-panel,.upload-box,.file-preview,.folder-upload-panel,
+ .admin-transfer-panel,.admin-asset-panel,.admin-transfer-row,.admin-asset-row,
+ .bio-paragraph-item,.poster-card,.poster-tile,.track,.library-folder,
+ .document-card,.photo-card,.music-item,.mc-upload-panel,.mc-file-entry,
+ .mc-file-folder,.mc-queue-item,.mc-transfer-card,.mc-provider-panel,
+ .mc-storage,.mc-side-storage,.mc-file-dialog,.mc-player
+){
+ background-color:#17263c !important;
+ color:#f2f6fc !important;
+ border-color:#405572 !important;
+}
+html[data-site-theme="dark"] body :is(
+ .content-card,.resource-item,.media-card,.contact-card,.showcase-action,
+ .saved-media-item,.saved-media-entry,.entry-row,.admin-card,.entries-card,
+ .admin-action-card,.login-panel,.upload-box,.file-preview,.folder-upload-panel,
+ .admin-transfer-panel,.admin-asset-panel,.admin-transfer-row,.admin-asset-row,
+ .bio-paragraph-item,.poster-card,.poster-tile,.track,.library-folder,
+ .document-card,.photo-card,.music-item,.mc-upload-panel,.mc-file-entry,
+ .mc-file-folder,.mc-queue-item,.mc-transfer-card,.mc-provider-panel,
+ .mc-storage,.mc-side-storage,.mc-file-dialog,.mc-player
+) :is(h1,h2,h3,h4,h5,h6,p,span,small,strong,b,em,i,label,a,li,div,button,summary,figcaption){
+ color:#eaf0f8 !important;
+}
+html[data-site-theme="dark"] body :is(
+ .card-content h3,.card-content p,.card-meta,.card-more,.resource-info,
+ .resource-info small,.entry-kind,.entry-row small,.admin-transfer-status,
+ .poster-title,.poster-sub,.track-title,.track-sub,.track-time,.mc-file-info,
+ .mc-file-info strong,.mc-file-info small,.mc-transfer-status,.mc-item-count,
+ .mc-queue-item small,.mc-provider-panel small,.contact-card small
+){color:#d1dbea !important}
+html[data-site-theme="dark"] body :is(.content-card a,.resource-item a,.media-card a,.contact-card a,.card-more,.mc-file-entry a){color:#bdcaff !important}
+html[data-site-theme="dark"] body :is(.content-card,.resource-item,.media-card,.contact-card,.admin-card,.entries-card,.poster-card,.poster-tile,.track,.mc-file-entry,.mc-file-folder,.mc-queue-item,.mc-transfer-card){box-shadow:0 8px 24px rgba(0,0,0,.22)}
+html[data-site-theme="light"] body :is(
+ .content-card,.resource-item,.media-card,.contact-card,.showcase-action,
+ .saved-media-item,.saved-media-entry,.entry-row,.admin-card,.entries-card,
+ .admin-action-card,.login-panel,.upload-box,.file-preview,.folder-upload-panel,
+ .admin-transfer-panel,.admin-asset-panel,.admin-transfer-row,.admin-asset-row,
+ .bio-paragraph-item,.poster-card,.poster-tile,.track,.library-folder,
+ .document-card,.photo-card,.music-item,.mc-upload-panel,.mc-file-entry,
+ .mc-file-folder,.mc-queue-item,.mc-transfer-card,.mc-provider-panel,
+ .mc-storage,.mc-side-storage,.mc-file-dialog,.mc-player
+){background-color:#ffffff !important;color:#182338 !important;border-color:#d5deea !important}
+html[data-site-theme="light"] body :is(
+ .content-card,.resource-item,.media-card,.contact-card,.showcase-action,
+ .saved-media-item,.saved-media-entry,.entry-row,.admin-card,.entries-card,
+ .admin-action-card,.login-panel,.upload-box,.file-preview,.folder-upload-panel,
+ .admin-transfer-panel,.admin-asset-panel,.admin-transfer-row,.admin-asset-row,
+ .bio-paragraph-item,.poster-card,.poster-tile,.track,.library-folder,
+ .document-card,.photo-card,.music-item,.mc-upload-panel,.mc-file-entry,
+ .mc-file-folder,.mc-queue-item,.mc-transfer-card,.mc-provider-panel,
+ .mc-storage,.mc-side-storage,.mc-file-dialog,.mc-player
+) :is(h1,h2,h3,h4,h5,h6,p,span,small,strong,b,em,i,label,a,li,div,button,summary,figcaption){color:#243247 !important}
+html[data-site-theme="light"] body :is(.card-meta,.resource-info,.resource-info small,.entry-kind,.poster-sub,.track-sub,.track-time,.mc-file-info small,.mc-transfer-status,.contact-card small){color:#58677d !important}

@@ -975,3 +975,13 @@ button,a,input,select,textarea{touch-action:manipulation}
 .bio-paragraph-item textarea:focus{outline:0;border-color:#6474e8;box-shadow:0 0 0 3px #6474e81c}
 .bio-remove-paragraph{justify-self:start;padding:6px 9px;border:1px solid #f0caca;border-radius:7px;background:#fff6f6;color:#a52a2a;font-size:10px;font-weight:700}
 .bio-add-paragraph{justify-self:start}
+
+/* Keep the homepage Explore button readable in every theme. */
+.hero-actions .btn.btn-primary,
+.hero-actions .btn.btn-primary:link,
+.hero-actions .btn.btn-primary:visited,
+.hero-actions .btn.btn-primary:hover,
+.hero-actions .btn.btn-primary:focus,
+.hero-actions .btn.btn-primary:active{color:#fff!important;background:linear-gradient(110deg,#1769e0 0%,#087fba 55%,#0796a5 100%)!important;text-shadow:0 1px 2px rgba(0,0,0,.22);}
+.hero-actions .btn.btn-primary span{color:#fff!important;}
+.hero-actions .btn.btn-primary:hover{filter:brightness(1.08);}

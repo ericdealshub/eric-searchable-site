@@ -123,7 +123,7 @@ export default {async fetch(request,env){
 
  if(url.pathname==="/google/stream"&&request.method==="GET"){
   const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET);
-  const errHeaders={"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Type,X-MC-Route","X-MC-Route":"google-stream","Cache-Control":"no-store","Content-Type":"text/plain; charset=utf-8"} charset=utf-8"};
+  const errHeaders={"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Type,X-MC-Route","X-MC-Route":"google-stream","Cache-Control":"no-store","Content-Type":"text/plain; charset=utf-8"};
   if(!t||!t.uid||!t.rowId)return new Response("stream_auth: link expired or invalid.",{status:403,headers:errHeaders});
   let stage="record_lookup";
   try{

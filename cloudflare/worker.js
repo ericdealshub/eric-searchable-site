@@ -151,10 +151,12 @@ export default {async fetch(request,env){
     let message=raw;try{const problem=JSON.parse(raw);message=problem.error?.message||raw;}catch{}
     return new Response("google_file_request: HTTP "+upstream.status+" — "+(message||"Google Drive rejected the file request."),{status:upstream.status,headers:errHeaders});
    }
-   const h=new Headers({"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length,Content-Range,Accept-Ranges","Cache-Control":"private, no-store","Content-Type":native?"application/pdf":(upstream.headers.get("Content-Type")||file.mime_type||"application/octet-stream"),"Content-Disposition":url.searchParams.get("download")==="1"?"attachment":"inline"});
+   const upstreamType=(upstream.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
+   const indexedType=String(file.mime_type||"application/octet-stream").toLowerCase();
+   const contentType=native?"application/pdf":(!upstreamType||upstreamType==="application/octet-stream"||upstreamType==="binary/octet-stream"?indexedType:upstreamType);
+   const h=new Headers({"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length,Content-Range,Accept-Ranges","Cache-Control":"private, no-store","Content-Type":contentType,"Content-Disposition":url.searchParams.get("download")==="1"?"attachment":"inline"});
    for(const key of ["Content-Length","Content-Range"])if(upstream.headers.has(key))h.set(key,upstream.headers.get(key));
-   if(upstream.headers.has("Accept-Ranges"))h.set("Accept-Ranges",upstream.headers.get("Accept-Ranges"));
-   else if(upstream.status===206&&upstream.headers.has("Content-Range"))h.set("Accept-Ranges","bytes");
+   if(!native)h.set("Accept-Ranges","bytes");
    return new Response(upstream.body,{status:upstream.status,headers:h});
   }catch(e){return new Response(stage+": "+(e.message||"Google Drive file unavailable."),{status:400,headers:errHeaders});}
  }

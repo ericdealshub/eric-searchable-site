@@ -360,3 +360,63 @@ html[data-site-theme="light"] body .contact-section .contact-card{
 }
 html[data-site-theme="light"] body .contact-section .contact-card b{color:#182338!important}
 html[data-site-theme="light"] body .contact-section .contact-card small{color:#58677d!important}
+
+
+/* Unified semantic theme layer — all current and future site sections inherit these tokens. */
+html[data-site-theme="dark"]{
+ color-scheme:dark;
+ --hub-page:#0b1220;--hub-surface:#142137;--hub-surface-raised:#1b2b42;
+ --hub-surface-muted:#101c2e;--hub-text:#f2f6fc;--hub-text-strong:#ffffff;
+ --hub-text-muted:#c1ccdc;--hub-link:#bdcaff;--hub-border:#405572;
+ --hub-control:#263b57;--hub-control-text:#f7f9ff;--hub-focus:#aebfff;
+}
+html[data-site-theme="light"]{
+ color-scheme:light;
+ --hub-page:#f4f6fa;--hub-surface:#ffffff;--hub-surface-raised:#f8fafc;
+ --hub-surface-muted:#edf1f7;--hub-text:#263247;--hub-text-strong:#182338;
+ --hub-text-muted:#58677d;--hub-link:#344fc4;--hub-border:#d5deea;
+ --hub-control:#edf1f7;--hub-control-text:#182338;--hub-focus:#5368d8;
+}
+html[data-site-theme] body{background-color:var(--hub-page);color:var(--hub-text)}
+html[data-site-theme] body :is(header,nav,aside,main,section,article,footer,dialog,details,.panel,.modal,.dropdown-menu,.popover,.toolbar,.sidebar,.workspace,.content-wrap,.section-soft,.contact-section,.about-section,.admin-section,.admin-panel,.dashboard-panel,.library-section,.mc-shell,.mc-workspace){
+ color:var(--hub-text);
+}
+html[data-site-theme] body :is(h1,h2,h3,h4,h5,h6,strong,b,th,legend,summary,.card-title,.section-title,.panel-title,.file-name,.mc-file-info strong,.lib-brand,.mc-brand){
+ color:var(--hub-text-strong);
+}
+html[data-site-theme] body :is(p,small,label,li,dd,dt,figcaption,.muted,.hint,.help-text,.description,.subtext,.section-copy,.section-note,.card-meta,.file-meta,.empty-state,.status,.mc-subtitle,.mc-provider-note,.mc-footer){
+ color:var(--hub-text-muted);
+}
+html[data-site-theme] body a:not(.btn-primary):not(.primary):not(.mc-library-link){color:var(--hub-link)}
+html[data-site-theme] body :is(.content-card,.resource-item,.media-card,.contact-card,.showcase-action,.admin-card,.entries-card,.admin-action-card,.login-panel,.login-form,.bio-editor,.bio-paragraph-item,.upload-box,.file-preview,.folder-upload-panel,.admin-transfer-panel,.admin-asset-panel,.admin-transfer-row,.admin-asset-row,.poster-card,.poster-tile,.track,.library-folder,.document-card,.photo-card,.music-item,.mc-login,.mc-upload-panel,.mc-files-list,.mc-file-manager,.mc-file-entry,.mc-file-folder,.mc-queue-item,.mc-transfer-card,.mc-provider-panel,.mc-storage,.mc-side-storage,.mc-file-dialog,.mc-player,.player-modal,.contact-card,.dashboard-stats>div){
+ background-color:var(--hub-surface);
+ color:var(--hub-text);
+ border-color:var(--hub-border);
+}
+html[data-site-theme] body :is(input,textarea,select,option){
+ background-color:var(--hub-surface-raised);
+ color:var(--hub-text-strong);
+ border-color:var(--hub-border);
+}
+html[data-site-theme] body :is(input,textarea,select)::placeholder{color:var(--hub-text-muted);opacity:1}
+html[data-site-theme] body :is(button,[role="button"],.btn,.chip,.tab,.mc-secondary,.btn-ghost,.btn-outline){
+ color:var(--hub-control-text);
+ border-color:var(--hub-border);
+}
+html[data-site-theme="dark"] body :is(button,[role="button"],.btn,.chip,.tab,.mc-secondary,.btn-ghost,.btn-outline){
+ background-color:var(--hub-control);
+}
+html[data-site-theme="light"] body :is(button:not(.btn-primary):not(.primary):not(.danger):not(.mc-danger),[role="button"],.chip,.tab,.mc-secondary,.btn-ghost,.btn-outline){
+ background-color:var(--hub-control);
+}
+html[data-site-theme] body :is(button,a,input,textarea,select,[tabindex]):focus-visible{
+ outline:2px solid var(--hub-focus);outline-offset:2px;
+}
+html[data-site-theme] body :is(.active,[aria-current="page"],[aria-selected="true"]){
+ border-color:var(--hub-focus);
+}
+html[data-site-theme="light"] body :is(.hero,.hero-content,.hero-visual){color:var(--hub-text)}
+html[data-site-theme="light"] body :is(.site-header,.lib-top,.mc-header){background:#fff;color:#182338;border-color:var(--hub-border)}
+html[data-site-theme="dark"] body :is(.site-header,.lib-top,.mc-header){background:#0e1829;color:#f7f9ff;border-color:var(--hub-border)}
+/* Preserve intentionally designed media artwork and embedded player surfaces. */
+html[data-site-theme] body :is(.code-window,.code-window pre,.audio-preview,.poster-art,.hero-orb,.window-bar,.player-stage,video,audio,iframe){color:inherit}

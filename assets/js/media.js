@@ -98,7 +98,7 @@
       url=await getUrl(f);
       if(!download&&isGoogleDriveFile(f)){
         const diagnostic=await api("/api/providers/google/diagnose",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recordId:f.id})});
-        if(diagnostic.stage!=="Google Drive and Media Corner stream successful"){
+        if(diagnostic.ok!==true){
           const detail=[diagnostic.stage||"Google Drive check",diagnostic.status?"HTTP "+diagnostic.status:"",diagnostic.message||"",diagnostic.googleMime?"Google type: "+diagnostic.googleMime:"",diagnostic.contentType?"Returned type: "+diagnostic.contentType:""].filter(Boolean).join(" — ");
           const p=$("mc-player");
           const drivePreview="https://drive.google.com/file/d/"+encodeURIComponent(f.external_file_id)+"/preview";

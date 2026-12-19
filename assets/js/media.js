@@ -284,13 +284,14 @@
       xhr.send();
     });
   }
+  function optimalPartSize(){const memory=Number(navigator.deviceMemory)||4,down=Number(navigator.connection?.downlink)||0;return memory<=4|| (down>0&&down<5)?16*1024*1024:32*1024*1024;}
   async function uploadFile(f,relative,index,total){
     const row=document.createElement("div");row.className="mc-queue-item";row.dataset.active="true";row.innerHTML="<strong>"+esc(f.name)+"</strong><div class='mc-upload-state'>Preparing…</div><progress max='100' value='0'></progress><button type='button' class='mc-cancel-upload' data-cancel-upload>Cancel upload</button>";$("mc-queue").appendChild(row);
     const label=row.querySelector(".mc-upload-state"),bar=row.querySelector("progress"),cancel=row.querySelector("[data-cancel-upload]"),controller=new AbortController(),states=getStates(),id=fileId(f);let st=states[id];
     saveTask(id,{name:f.name,size:f.size,status:"uploading",message:"Preparing upload",progress:0});
     cancel.addEventListener("click",()=>{cancel.disabled=true;cancel.textContent="Cancelling…";taskUpdate(id,"cancelled","Upload cancelled; completed parts are saved.",bar.value);controller.abort();});
     try{
-      if(!st){const init=await api("/api/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({size:f.size,mimeType:f.type||mimeOf(f)})});st={key:init.key,uploadId:init.uploadId,partSize:init.partSize||PART,parts:[]};states[id]=st;setStates(states);}
+      if(!st){const init=await api("/api/init",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({size:f.size,mimeType:f.type||mimeOf(f),requestedPartSize:optimalPartSize()})});st={key:init.key,uploadId:init.uploadId,partSize:init.partSize||PART,parts:[]};states[id]=st;setStates(states);}
       const partSize=st.partSize||PART,count=Math.ceil(f.size/partSize);
       // Upload at most two R2 parts at once. This improves throughput without
       // creating an excessive number of large in-flight requests on phones.
@@ -320,7 +321,7 @@
           }catch(error){activeBytes.delete(n);partFailure=error;return;}
         }
       }
-      await Promise.all([partWorker(),partWorker(),partWorker()]);
+      const partWorkers=Number(navigator.deviceMemory)<=4?2:3;await Promise.all(Array.from({length:partWorkers},()=>partWorker()));
       if(partFailure)throw partFailure;
       if(controller.signal.aborted)throw new DOMException("Upload cancelled","AbortError");
       label.textContent="Completing upload…";
@@ -334,7 +335,7 @@
       else{label.textContent="Paused: "+e.message;row.dataset.active="false";cancel.remove();taskUpdate(id,"paused","Paused: "+e.message,bar.value);}
       row.insertAdjacentHTML("beforeend","<small>Completed parts are retained. Reselect this same file to resume.</small>");return false;}
   }
-  const TUS_CHUNK=8*1024*1024;
+  const TUS_CHUNK=8*1024*1024; // Conservative resumable chunks for mobile memory and reliable retries.
   function supabaseTusEndpoint(){
     const u=new URL(cfg.SUPABASE_URL);
     const host=u.hostname.replace(".supabase.co",".storage.supabase.co");
@@ -380,7 +381,7 @@
       let uploadUrl=st.uploadUrl||"",offset=uploadUrl?await tusOffset(uploadUrl):null;
       if(offset===null){uploadUrl=await tusCreate(f,objectPath);offset=0;}
       st={...st,uploadUrl,objectPath,fileSize:f.size,fileName:f.name,lastModified:f.lastModified};states[id]=st;setStates(states);
-      label.textContent="Uploading in resumable 6 MB parts · file "+(index+1)+"/"+total;
+      label.textContent="Uploading in resumable 8 MB parts · file "+(index+1)+"/"+total;
       while(offset<f.size){
         if(controller.signal.aborted)throw new DOMException("Upload paused","AbortError");
         const end=Math.min(offset+TUS_CHUNK,f.size),chunk=f.slice(offset,end);let completed=false,lastError;
@@ -446,7 +447,7 @@
     const selected=Array.from(input.files||[]);if(!selected.length)return;$("mc-queue").hidden=false;
     selected.forEach(file=>liveFiles.set((($("mc-storage-provider")?.value||"r2")==="supabase"?"supabase|":($("mc-storage-provider")?.value||"r2")==="backblaze_b2"?"backblaze|":($("mc-storage-provider")?.value||"r2")==="google_drive"?"google|":"")+fileId(file),{file,relative:file.webkitRelativePath||file.name}));
     const provider=$("mc-storage-provider")?.value||"r2";
-    const concurrency=Math.min(provider==="supabase"?4:2,selected.length);let next=0,done=0,failed=0;
+    const memory=Number(navigator.deviceMemory)||4,down=Number(navigator.connection?.downlink)||0;const maxTransfers=memory<=4||(down>0&&down<5)?2:3;const concurrency=Math.min(maxTransfers,selected.length);let next=0,done=0,failed=0;
     say("Uploading "+selected.length+" file(s) to "+(provider==="supabase"?"Supabase Storage":provider==="backblaze_b2"?"Backblaze B2":provider==="google_drive"?"Google Drive":"Cloudflare R2")+" with up to "+concurrency+" simultaneous transfers…");
     async function worker(){while(true){const index=next++;if(index>=selected.length)return;const file=selected[index];const ok=provider==="supabase"?await uploadSupabaseFile(file,file.webkitRelativePath||file.name,index,selected.length):provider==="backblaze_b2"?await uploadBackblazeFile(file,file.webkitRelativePath||file.name,index,selected.length):provider==="google_drive"?await uploadGoogleFile(file,file.webkitRelativePath||file.name,index,selected.length):await uploadFile(file,file.webkitRelativePath||file.name,index,selected.length);if(ok)done++;else failed++;}}
     await Promise.all(Array.from({length:concurrency},()=>worker()));

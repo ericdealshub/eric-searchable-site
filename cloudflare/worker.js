@@ -26,11 +26,16 @@ async function backblazeAuthorize(env){
  const auth=await fetch("https://api.backblazeb2.com/b2api/v2/b2_authorize_account",{headers:{Authorization:"Basic "+btoa(env.B2_KEY_ID+":"+env.B2_APPLICATION_KEY)}});
  const data=await auth.json().catch(()=>({}));
  if(!auth.ok||!data.authorizationToken)throw Error(data.message||"Backblaze rejected the application key. Check the Key ID and Application Key.");
- const listed=await fetch(data.apiUrl+"/b2api/v2/b2_list_buckets",{method:"POST",headers:{Authorization:data.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({accountId:data.accountId,bucketName:env.B2_BUCKET_NAME})});
- const buckets=await listed.json().catch(()=>({}));
- if(!listed.ok||!buckets.buckets?.length)throw Error(buckets.message||"The configured Backblaze bucket was not found or this key cannot access it.");
- const bucket=buckets.buckets[0];
- if(data.allowed?.bucketId&&data.allowed.bucketId!==bucket.bucketId)throw Error("The Backblaze application key is restricted to a different bucket.");
+ let bucket;
+ if(data.allowed?.bucketId){
+  if(data.allowed.bucketName&&data.allowed.bucketName!==env.B2_BUCKET_NAME)throw Error("The Backblaze application key is restricted to a different bucket.");
+  bucket={bucketId:data.allowed.bucketId,bucketName:data.allowed.bucketName||env.B2_BUCKET_NAME};
+ }else{
+  const listed=await fetch(data.apiUrl+"/b2api/v2/b2_list_buckets",{method:"POST",headers:{Authorization:data.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({accountId:data.accountId,bucketName:env.B2_BUCKET_NAME})});
+  const buckets=await listed.json().catch(()=>({}));
+  if(!listed.ok||!buckets.buckets?.length)throw Error(buckets.message||"The configured Backblaze bucket was not found or this key cannot access it.");
+  bucket=buckets.buckets[0];
+ }
  return {...data,bucket};
 }
 async function getBackblazeConnection(env,uid,id){

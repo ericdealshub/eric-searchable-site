@@ -286,8 +286,12 @@ export default {async fetch(request,env){
    if(!connections.length||!fileId||!Array.isArray(partSha1Array)||!partSha1Array.length)throw Error("Missing Backblaze upload details.");
    const auth=await backblazeAuthorize(env),finished=await fetch(auth.apiUrl+"/b2api/v2/b2_finish_large_file",{method:"POST",headers:{Authorization:auth.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({fileId,partSha1Array})}),result=await finished.json().catch(()=>({}));
    if(!finished.ok||!result.fileId)throw Error(result.message||"Backblaze could not finish the upload.");
-   const name=String(b.name||result.fileName?.split("/").pop()||"upload.bin"),parts=Array.isArray(b.parts)?b.parts:[],folder=["Backblaze B2",env.B2_BUCKET_NAME,parts.join("/")].filter(Boolean).join("/"),base=env.SUPABASE_URL.replace(/\/$/,"");
-   const saved=await fetch(base+"/rest/v1/hub_private_files",{method:"POST",headers:{...sbHeaders(env),Prefer:"return=representation"},body:JSON.stringify({user_id:uid,name,folder_path:folder,object_key:null,mime_type:String(b.mime||"application/octet-stream"),size_bytes:Number(b.size)||Number(result.contentLength)||0,last_modified:Date.now(),storage_provi  if(request.method==="POST"&&url.pathname==="/api/providers/google/upload-start"){
+   const name=String(b.name||result.fileName?.split("/").pop()||"upload.bin"),parts=Array.isArray(b.parts)?b.parts:[],folder=["Backblaze B2",env.B2_BUCKET_NAME,parts.join("/")].filter(Boolean).join("/"),base=env.SUPABASE_URL.replace(/\\/$/,"");
+   const saved=await fetch(base+"/rest/v1/hub_private_files",{method:"POST",headers:{...sbHeaders(env),Prefer:"return=representation"},body:JSON.stringify({user_id:uid,name,folder_path:folder,object_key:null,mime_type:String(b.mime||"application/octet-stream"),size_bytes:Number(b.size)||Number(result.contentLength)||0,last_modified:Date.now(),storage_provider:"backblaze_b2",external_file_id:result.fileId,external_url:null,provider_connection_id:connections[0].id,provider_metadata:{bucketName:env.B2_BUCKET_NAME,fileName:result.fileName||"",accountId:auth.accountId},is_published:false})})});
+   if(!saved.ok)throw Error("Backblaze upload completed, but its library index could not be saved. Sync Backblaze again.");
+   return json({ok:true,fileId:result.fileId,name},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/providers/google/upload-start"){
    const b=await request.json(),connectionId=String(b.connectionId||""),connection=await getGoogleConnection(env,uid,connectionId||undefined);
    if(!connection)throw Error("Choose a connected Google Drive account first.");
    if(!String(connection.scopes||"").includes("https://www.googleapis.com/auth/drive.file"))throw Error("Reconnect this Google Drive account and approve the new file-creation permission before uploading.");
@@ -308,19 +312,10 @@ export default {async fetch(request,env){
   if(request.method==="POST"&&url.pathname==="/api/providers/google/upload-finish"){
    const b=await request.json(),connection=await getGoogleConnection(env,uid,String(b.connectionId||""));if(!connection)throw Error("Google Drive account is no longer connected.");
    const file=b.file||{};if(!file.id)throw Error("Google Drive did not confirm the completed upload.");
-   const parts=Array.isArray(b.parts)?b.parts:[],folderPath=["Google Drive",connection.account_email||connection.display_name||"Google account",parts.join("/")].filter(Boolean).join("/"),base=env.SUPABASE_URL.replace(/\/$/,"");
+   const parts=Array.isArray(b.parts)?b.parts:[],folderPath=["Google Drive",connection.account_email||connection.display_name||"Google account",parts.join("/")].filter(Boolean).join("/"),base=env.SUPABASE_URL.replace(/\\/$/,"");
    const saved=await fetch(base+"/rest/v1/hub_private_files",{method:"POST",headers:{...sbHeaders(env),Prefer:"return=representation"},body:JSON.stringify({user_id:uid,name:file.name||String(b.name||"upload.bin"),folder_path:folderPath,object_key:null,mime_type:file.mimeType||String(b.mime||"application/octet-stream"),size_bytes:Number(file.size)||Number(b.size)||0,last_modified:file.modifiedTime?Date.parse(file.modifiedTime):Date.now(),storage_provider:"google_drive",external_file_id:file.id,external_url:file.webViewLink||null,provider_connection_id:connection.id,provider_metadata:{parents:file.parents||[],webViewLink:file.webViewLink||null,native:false,account_email:connection.account_email||null},is_published:false})});
    if(!saved.ok)throw Error("File uploaded to Google Drive, but its library index could not be saved. Sync Google Drive files to index it.");
    return json({ok:true,fileId:file.id,name:file.name||b.name,account:connection.account_email||connection.display_name},200,allowed);
-  }
-on().catch(()=>({}));throw Error(e.error?.message||"Google Drive could not start the upload ("+start.status+").");}
-   const session=start.headers.get("Location");if(!session)throw Error("Google Drive did not return an upload session.");
-   const uploaded=await fetch(session,{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":mime,"Content-Length":String(size)},body:request.body}),file=await uploaded.json().catch(()=>({}));
-   if(!uploaded.ok||!file.id)throw Error(file.error?.message||"Google Drive upload failed ("+uploaded.status+").");
-   const folderPath=["Google Drive",connection.account_email||connection.display_name||"Google account",parts.join("/")].filter(Boolean).join("/"),base=env.SUPABASE_URL.replace(/\/$/,"");
-   const saved=await fetch(base+"/rest/v1/hub_private_files",{method:"POST",headers:{...sbHeaders(env),Prefer:"return=representation"},body:JSON.stringify({user_id:uid,name:file.name||name,folder_path:folderPath,object_key:null,mime_type:file.mimeType||mime,size_bytes:Number(file.size)||size,last_modified:file.modifiedTime?Date.parse(file.modifiedTime):Date.now(),storage_provider:"google_drive",external_file_id:file.id,external_url:file.webViewLink||null,provider_connection_id:connection.id,provider_metadata:{parents:file.parents||[],webViewLink:file.webViewLink||null,native:false,account_email:connection.account_email||null},is_published:false})});
-   if(!saved.ok)throw Error("File uploaded to Google Drive, but its library index could not be saved. Sync Google Drive files to index it.");
-   return json({ok:true,fileId:file.id,name:file.name||name,account:connection.account_email||connection.display_name},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/providers/google/sync"){
    const connections=await getGoogleConnection(env,uid);if(!connections.length)throw Error("No Google Drive accounts are connected yet.");

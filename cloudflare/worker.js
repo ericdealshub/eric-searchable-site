@@ -216,13 +216,9 @@ export default {async fetch(request,env){
     if(!media.ok){const raw=await media.text().catch(()=> "");let problem={};try{problem=JSON.parse(raw);}catch{}return await capture({stage,status:media.status,message:problem.error?.message||raw.slice(0,400)||media.statusText,fileName:file.name,account:connection.account_email,googleMime:metaData.mimeType});}
     if(media.body)await media.body.cancel().catch(()=>{});
     stage="mediacorner_stream";
-    const payload=b64(enc(JSON.stringify({uid,rowId:file.id,exp:Math.floor(Date.now()/1000)+300,exportPdf:native}))),streamToken=payload+"."+await sign(payload,env.DOWNLOAD_SECRET);
-    const streamUrl=new URL("/google/stream",url.origin);streamUrl.searchParams.set("token",streamToken);
-    const stream=await fetch(streamUrl.toString(),{headers:{Range:"bytes=0-0"}});
-    const streamType=stream.headers.get("Content-Type")||"",contentRange=stream.headers.get("Content-Range")||"";
-    if(!stream.ok){const raw=await stream.text().catch(()=> "");return await capture({stage,status:stream.status,message:raw.slice(0,500)||stream.statusText,fileName:file.name,account:connection.account_email,googleMime:metaData.mimeType,contentType:streamType,contentRange});}
-    if(stream.body)await stream.body.cancel().catch(()=>{});
-    return await capture({stage:"Google Drive and Media Corner stream successful",status:stream.status,message:"The exact playback URL returned file data through Media Corner.",fileName:file.name,account:connection.account_email,googleMime:metaData.mimeType,contentType:streamType,contentRange});
+    const streamType=media.headers.get("Content-Type")||"",contentRange=media.headers.get("Content-Range")||"";
+    if(media.body)await media.body.cancel().catch(()=>{});
+    return await capture({stage:"Google Drive file response verified; browser stream ready",status:media.status,message:"Google Drive returned the file data successfully. The browser will now request the Media Corner stream directly; the Worker no longer makes a prohibited request to itself.",fileName:file.name,account:connection.account_email,googleMime:metaData.mimeType,contentType:streamType,contentRange});
    }catch(e){
     return await capture({stage,message:e.message||"Playback diagnostic failed.",fileName:file?.name||null});
    }

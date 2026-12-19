@@ -21,6 +21,47 @@ async function getGoogleConnection(env,uid,id){
  const base=env.SUPABASE_URL.replace(/\/$/,""),url=base+"/rest/v1/hub_storage_connections?select=*&user_id=eq."+encodeURIComponent(uid)+"&provider=eq.google_drive"+(id?"&id=eq."+encodeURIComponent(id):"")+"&status=eq.connected";
  const r=await fetch(url,{headers:sbHeaders(env)});if(!r.ok)throw Error("Could not load Google Drive connection.");const rows=await r.json();return id?(rows[0]||null):rows;
 }
+async function backblazeAuthorize(env){
+ if(!env.B2_KEY_ID||!env.B2_APPLICATION_KEY||!env.B2_BUCKET_NAME)throw Error("Backblaze B2 is not configured in Cloudflare Worker secrets and variables yet.");
+ const auth=await fetch("https://api.backblazeb2.com/b2api/v2/b2_authorize_account",{headers:{Authorization:"Basic "+btoa(env.B2_KEY_ID+":"+env.B2_APPLICATION_KEY)}});
+ const data=await auth.json().catch(()=>({}));
+ if(!auth.ok||!data.authorizationToken)throw Error(data.message||"Backblaze rejected the application key. Check the Key ID and Application Key.");
+ const listed=await fetch(data.apiUrl+"/b2api/v2/b2_list_buckets",{method:"POST",headers:{Authorization:data.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify({accountId:data.accountId,bucketName:env.B2_BUCKET_NAME})});
+ const buckets=await listed.json().catch(()=>({}));
+ if(!listed.ok||!buckets.buckets?.length)throw Error(buckets.message||"The configured Backblaze bucket was not found or this key cannot access it.");
+ const bucket=buckets.buckets[0];
+ if(data.allowed?.bucketId&&data.allowed.bucketId!==bucket.bucketId)throw Error("The Backblaze application key is restricted to a different bucket.");
+ return {...data,bucket};
+}
+async function getBackblazeConnection(env,uid,id){
+ const base=env.SUPABASE_URL.replace(/\\/$/,""),url=base+"/rest/v1/hub_storage_connections?select=*&user_id=eq."+encodeURIComponent(uid)+"&provider=eq.backblaze_b2"+(id?"&id=eq."+encodeURIComponent(id):"")+"&status=eq.connected";
+ const r=await fetch(url,{headers:sbHeaders(env)});if(!r.ok)throw Error("Could not load Backblaze B2 connection.");const rows=await r.json();return id?(rows[0]||null):rows;
+}
+async function backblazeFileRow(env,uid,rowId){
+ const base=env.SUPABASE_URL.replace(/\\/$/,""),r=await fetch(base+"/rest/v1/hub_private_files?select=*&user_id=eq."+encodeURIComponent(uid)+"&storage_provider=eq.backblaze_b2&id=eq."+encodeURIComponent(rowId),{headers:sbHeaders(env)});
+ if(!r.ok)throw Error("Could not verify this Backblaze B2 library entry.");const rows=await r.json();if(!rows[0])throw Error("This Backblaze B2 entry is no longer in your library. Sync Backblaze again.");return rows[0];
+}
+async function syncBackblazeBucket(env,uid,connection,auth){
+ const all=[];let startFileName;
+ do{
+  const body={bucketId:auth.bucket.bucketId,maxFileCount:1000};if(startFileName)body.startFileName=startFileName;
+  const r=await fetch(auth.apiUrl+"/b2api/v2/b2_list_file_names",{method:"POST",headers:{Authorization:auth.authorizationToken,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||"Backblaze file listing failed ("+r.status+").");
+  all.push(...(d.files||[]));startFileName=d.nextFileName||undefined;
+  if(all.length>50000)throw Error("This Backblaze bucket contains more than 50,000 files; narrow the sync before retrying.");
+ }while(startFileName);
+ const rows=all.filter(x=>x.action!=="hide"&&!String(x.fileName||"").endsWith("/")).map(x=>{
+  const bits=String(x.fileName||"").split("/").filter(Boolean),name=bits.pop()||"Untitled",path=["Backblaze B2",env.B2_BUCKET_NAME,bits.join("/")].filter(Boolean).join("/");
+  return {user_id:uid,name,folder_path:path,object_key:null,mime_type:x.contentType||"application/octet-stream",size_bytes:Number(x.contentLength)||0,last_modified:x.uploadTimestamp?Number(x.uploadTimestamp):null,storage_provider:"backblaze_b2",external_file_id:x.fileId,external_url:null,provider_connection_id:connection.id,provider_metadata:{bucketName:env.B2_BUCKET_NAME,fileName:x.fileName||"",accountId:auth.accountId},is_published:false};
+ });
+ const base=env.SUPABASE_URL.replace(/\\/$/,"");
+ for(let i=0;i<rows.length;i+=250){
+  const r=await fetch(base+"/rest/v1/hub_private_files?on_conflict=user_id,storage_provider,provider_connection_id,external_file_id",{method:"POST",headers:{...sbHeaders(env),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(rows.slice(i,i+250))});
+  if(!r.ok)throw Error("Could not save Backblaze file index: "+(await r.text()).slice(0,240));
+ }
+ await fetch(base+"/rest/v1/hub_storage_connections?id=eq."+encodeURIComponent(connection.id),{method:"PATCH",headers:{...sbHeaders(env),Prefer:"return=minimal"},body:JSON.stringify({last_synced_at:new Date().toISOString(),status:"connected",last_error:null,updated_at:new Date().toISOString()})});
+ return {bucket:env.B2_BUCKET_NAME,files:rows.length};
+}
 async function googleAccess(env,connection){
  let c=await openCredentials(connection.encrypted_credentials,env.DOWNLOAD_SECRET);
  if(!c.access_token||Number(c.expires_at||0)<Date.now()+60000){
@@ -160,6 +201,22 @@ export default {async fetch(request,env){
    return new Response(upstream.body,{status:upstream.status,headers:h});
   }catch(e){return new Response(stage+": "+(e.message||"Google Drive file unavailable."),{status:400,headers:errHeaders});}
  }
+ if(url.pathname==="/backblaze/stream"&&request.method==="GET"){
+  const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET),h={"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length,Content-Range,Accept-Ranges","Cache-Control":"private, no-store"};
+  if(!t||!t.uid||!t.rowId)return new Response("Stream link expired or invalid.",{status:403,headers:h});
+  try{
+   const file=await backblazeFileRow(env,t.uid,t.rowId),connection=await getBackblazeConnection(env,t.uid,file.provider_connection_id);
+   if(!connection)throw Error("Backblaze B2 connection is disconnected.");
+   const auth=await backblazeAuthorize(env),target=auth.downloadUrl+"/b2api/v2/b2_download_file_by_id?fileId="+encodeURIComponent(file.external_file_id),headers={Authorization:auth.authorizationToken};
+   const range=request.headers.get("Range");if(range)headers.Range=range;
+   const upstream=await fetch(target,{headers});
+   if(!upstream.ok){const raw=await upstream.text().catch(()=>"");throw Error("Backblaze download failed ("+upstream.status+"): "+raw.slice(0,240));}
+   const out=new Headers(h);out.set("Content-Type",String(file.mime_type||upstream.headers.get("Content-Type")||"application/octet-stream"));out.set("Content-Disposition",url.searchParams.get("download")==="1"?"attachment":"inline");
+   for(const k of ["Content-Length","Content-Range","Accept-Ranges"])if(upstream.headers.has(k))out.set(k,upstream.headers.get(k));
+   out.set("Accept-Ranges","bytes");
+   return new Response(upstream.body,{status:upstream.status,headers:out});
+  }catch(e){return new Response(e.message||"Backblaze file unavailable.",{status:400,headers:{...h,"Content-Type":"text/plain; charset=utf-8"}});}
+ }
  if(url.pathname==="/download"&&request.method==="GET"){
   const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET),key=url.searchParams.get("key")||"";
   if(!t||!safeKey(key,t.uid)||t.key!==key)return new Response("Link expired or invalid.",{status:403});
@@ -184,6 +241,23 @@ export default {async fetch(request,env){
   const user=await requireAdmin(request,env),uid=user.id;
 
 
+  if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/connect"){
+   const auth=await backblazeAuthorize(env),base=env.SUPABASE_URL.replace(/\\/$/,"");
+   const save=await fetch(base+"/rest/v1/hub_storage_connections?on_conflict=user_id,provider,external_account_id",{method:"POST",headers:{...sbHeaders(env),Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({user_id:uid,provider:"backblaze_b2",external_account_id:auth.bucket.bucketId,account_email:null,display_name:env.B2_BUCKET_NAME,encrypted_credentials:null,credential_key_version:"cloudflare-secret-v1",scopes:["readFiles","writeFiles"],status:"connected",last_error:null,updated_at:new Date().toISOString()})});
+   if(!save.ok)throw Error("Could not save Backblaze connection: "+(await save.text()).slice(0,240));
+   return json({ok:true,bucket:env.B2_BUCKET_NAME,bucketId:auth.bucket.bucketId},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/sync"){
+   const connections=await getBackblazeConnection(env,uid);if(!connections.length)throw Error("Connect your Backblaze B2 bucket first.");
+   const auth=await backblazeAuthorize(env),results=[],errors=[];
+   for(const c of connections){try{results.push(await syncBackblazeBucket(env,uid,c,auth));}catch(e){errors.push(e.message);}}
+   return json({ok:errors.length===0,results,errors,total:results.reduce((n,x)=>n+x.files,0)},200,allowed);
+  }
+  if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/url"){
+   const b=await request.json(),file=await backblazeFileRow(env,uid,String(b.recordId||""));
+   const payload=b64(enc(JSON.stringify({uid,rowId:file.id,exp:Math.floor(Date.now()/1000)+3600}))),token=payload+"."+await sign(payload,env.DOWNLOAD_SECRET);
+   return json({url:url.origin+"/backblaze/stream?token="+encodeURIComponent(token),expiresIn:3600},200,allowed);
+  }
   if(request.method==="POST"&&url.pathname==="/api/providers/google/sync"){
    const connections=await getGoogleConnection(env,uid);if(!connections.length)throw Error("No Google Drive accounts are connected yet.");
    const results=[],errors=[];for(const c of connections){try{results.push(await syncGoogleAccount(env,uid,c));}catch(e){errors.push((c.account_email||"Google Drive")+": "+e.message);}}

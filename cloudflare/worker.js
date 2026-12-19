@@ -243,7 +243,7 @@ export default {async fetch(request,env){
 
   if(request.method==="POST"&&url.pathname==="/api/providers/backblaze/connect"){
    const auth=await backblazeAuthorize(env),base=env.SUPABASE_URL.replace(/\/$/,"");
-   const save=await fetch(base+"/rest/v1/hub_storage_connections?on_conflict=user_id,provider,external_account_id",{method:"POST",headers:{...sbHeaders(env),Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({user_id:uid,provider:"backblaze_b2",external_account_id:auth.bucket.bucketId,account_email:null,display_name:env.B2_BUCKET_NAME,encrypted_credentials:null,credential_key_version:"cloudflare-secret-v1",scopes:["readFiles","writeFiles"],status:"connected",last_error:null,updated_at:new Date().toISOString()})});
+   const save=await fetch(base+"/rest/v1/hub_storage_connections?on_conflict=user_id,provider,external_account_id",{method:"POST",headers:{...sbHeaders(env),Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify({user_id:uid,provider:"backblaze_b2",external_account_id:auth.bucket.bucketId,account_email:null,display_name:env.B2_BUCKET_NAME,encrypted_credentials:"credentials-managed-by-cloudflare-worker-secrets",credential_key_version:"cloudflare-secret-v1",scopes:["readFiles","writeFiles"],status:"connected",last_error:null,updated_at:new Date().toISOString()})});
    if(!save.ok)throw Error("Could not save Backblaze connection: "+(await save.text()).slice(0,240));
    return json({ok:true,bucket:env.B2_BUCKET_NAME,bucketId:auth.bucket.bucketId},200,allowed);
   }

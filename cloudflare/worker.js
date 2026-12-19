@@ -123,7 +123,7 @@ export default {async fetch(request,env){
 
  if(url.pathname==="/google/stream"&&request.method==="GET"){
   const t=await validToken(url.searchParams.get("token")||"",env.DOWNLOAD_SECRET);
-  const errHeaders={"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Type","Cache-Control":"no-store","Content-Type":"text/plain; charset=utf-8"};
+  const errHeaders={"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Type,X-MC-Route","X-MC-Route":"google-stream","Cache-Control":"no-store","Content-Type":"text/plain; charset=utf-8"} charset=utf-8"};
   if(!t||!t.uid||!t.rowId)return new Response("stream_auth: link expired or invalid.",{status:403,headers:errHeaders});
   let stage="record_lookup";
   try{
@@ -188,7 +188,13 @@ export default {async fetch(request,env){
    const mediaUrl=native?"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"/export?mimeType=application/pdf":"https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.external_file_id)+"?alt=media&supportsAllDrives=true";
    const media=await fetch(mediaUrl,{headers:{Authorization:"Bearer "+access,Range:"bytes=0-0"}});
    if(!media.ok){const raw=await media.text().catch(()=>"");let problem={};try{problem=JSON.parse(raw);}catch{}return json({stage:"Google media download",status:media.status,message:problem.error?.message||raw.slice(0,400)||media.statusText,fileName:file.name,account:connection.account_email,googleMime:metaData.mimeType},200,allowed);}
-   return json({stage:"Google API access successful",status:media.status,message:"Google returned the file bytes successfully. If playback still fails, the problem is in the Media Corner stream or the phone browser's media decoder.",fileName:file.name,account:connection.account_email,googleMime:metaData.mimeType,contentType:media.headers.get("Content-Type"),contentRange:media.headers.get("Content-Range")},200,allowed);
+   const payload=b64(enc(JSON.stringify({uid,rowId:file.id,exp:Math.floor(Date.now()/1000)+300,exportPdf:native}))),streamToken=payload+"."+await sign(payload,env.DOWNLOAD_SECRET);
+   const streamUrl=new URL("/google/stream",url.origin);streamUrl.searchParams.set("token",streamToken);
+   const stream=await fetch(streamUrl.toString(),{headers:{Range:"bytes=0-0"}});
+   const streamType=stream.headers.get("Content-Type")||"";
+   if(!stream.ok){const raw=await stream.text().catch(()=>"");return json({stage:"Media Corner Google stream",status:stream.status,message:raw.slice(0,500)||stream.statusText,fileName:file.name,account:connection.account_email,googleMime:metaData.mimeType,contentType:streamType},200,allowed);}
+   if(stream.body)await stream.body.cancel().catch(()=>{});
+   return json({stage:"Google Drive and Media Corner stream successful",status:stream.status,message:"The exact playback URL returned file data through Media Corner.",fileName:file.name,account:connection.account_email,googleMime:metaData.mimeType,contentType:streamType,contentRange:stream.headers.get("Content-Range")},200,allowed);
   }
   if(request.method==="POST"&&url.pathname==="/api/providers/google/url"){
    const b=await request.json(),file=await googleFileRow(env,uid,String(b.recordId||""));const native=!!file.provider_metadata?.native;

@@ -3,13 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HTML Notes - Eric's Web Hub Lite</title>
+<title>HTML Basics - Eric's Web Hub</title>
+<style>
+body{margin:0;background:#eef2f7;color:#202b3c;font:16px Arial,sans-serif;line-height:1.6}.header{background:#10233f;color:white;padding:15px}.header a{color:white;text-decoration:none}.main{max-width:760px;margin:auto;padding:15px}h1{font-size:25px;margin:0}h2{font-size:19px;color:#174f91;margin-top:24px}p{margin:10px 0}.nav{background:#fff;padding:10px;border:1px solid #d4dce8;margin:14px 0}.nav a{margin-right:8px;color:#1459a6}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#172b45;color:#f2f6fc;padding:12px;border-radius:5px;font-size:14px}.panel{background:#fff;border:1px solid #d4dce8;padding:12px;border-radius:5px}.footer{padding:16px;text-align:center;font-size:13px;color:#657184}a{color:#1459a6}
+</style>
 </head>
 <body>
-<h1>HTML NOTES</h1>
+<div class="header"><a href="index.html"><b>ERIC'S WEB HUB — LITE</b></a><div>LESSON 01 · HTML</div></div>
+<div class="main">
+<h1>HTML Basics</h1>
 <p>HTML means HyperText Markup Language. It gives a web page its structure and content.</p>
-<p><a href="index.html">Home</a> | <a href="css.html">CSS</a> | <a href="javascript.html">JavaScript</a></p>
-<hr>
+<div class="nav"><a href="index.html">Home</a><a href="css.html">CSS</a><a href="javascript.html">JavaScript</a></div>
 <h2>1. A basic HTML page</h2>
 <pre>&lt;!DOCTYPE html&gt;
 &lt;html&gt;
@@ -21,17 +25,9 @@
   &lt;p&gt;This is my first page.&lt;/p&gt;
 &lt;/body&gt;
 &lt;/html&gt;</pre>
+<div class="panel"><b>What it means:</b><br>The head contains page information. The body contains what visitors see. The h1 is a main heading and p is a paragraph.</div>
 <h2>2. Common HTML elements</h2>
-<ul>
-<li>&lt;h1&gt; to &lt;h6&gt;: headings.</li>
-<li>&lt;p&gt;: paragraph.</li>
-<li>&lt;a href="page.html"&gt;: link to another page.</li>
-<li>&lt;img src="photo.jpg" alt="Photo"&gt;: image.</li>
-<li>&lt;ul&gt; and &lt;li&gt;: a bullet list.</li>
-<li>&lt;ol&gt; and &lt;li&gt;: a numbered list.</li>
-<li>&lt;br&gt;: line break.</li>
-<li>&lt;hr&gt;: horizontal line.</li>
-</ul>
+<ul><li>&lt;h1&gt; to &lt;h6&gt;: headings.</li><li>&lt;p&gt;: paragraph.</li><li>&lt;a href="page.html"&gt;: link.</li><li>&lt;img src="photo.jpg" alt="Photo"&gt;: image.</li><li>&lt;ul&gt; and &lt;li&gt;: bullet list.</li><li>&lt;ol&gt; and &lt;li&gt;: numbered list.</li><li>&lt;br&gt;: line break.</li><li>&lt;hr&gt;: horizontal line.</li></ul>
 <h2>3. Links</h2>
 <pre>&lt;a href="about.html"&gt;About us&lt;/a&gt;</pre>
 <p>The href value tells the browser where the link goes.</p>
@@ -42,15 +38,10 @@
   &lt;input type="submit" value="Send"&gt;
 &lt;/form&gt;</pre>
 <h2>5. Good habits</h2>
-<ul>
-<li>Use one clear h1 heading per page.</li>
-<li>Give images useful alt text.</li>
-<li>Close elements that need closing tags.</li>
-<li>Use simple links between pages.</li>
-<li>Keep pages short and easy to read.</li>
-</ul>
+<ul><li>Use clear headings.</li><li>Give images useful alt text.</li><li>Close elements that need closing tags.</li><li>Keep pages easy to read.</li></ul>
 <h2>Practice</h2>
-<p>Create a page with a heading, two paragraphs and a link to another page.</p>
-<p><a href="index.html">Back to Lite home</a></p>
+<p>Create a page with one heading, two paragraphs and a link to another page.</p>
+<p><a href="index.html">← Back to lesson home</a></p>
+</div><div class="footer">Eric's Web Hub · Keep learning</div>
 </body>
 </html>

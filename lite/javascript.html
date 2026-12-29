@@ -3,20 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JavaScript Notes - Eric's Web Hub Lite</title>
+<title>JavaScript Basics - Eric's Web Hub</title>
+<style>
+body{margin:0;background:#eef2f7;color:#202b3c;font:16px Arial,sans-serif;line-height:1.6}.header{background:#10233f;color:white;padding:15px}.header a{color:white;text-decoration:none}.main{max-width:760px;margin:auto;padding:15px}h1{font-size:25px;margin:0}h2{font-size:19px;color:#174f91;margin-top:24px}p{margin:10px 0}.nav{background:#fff;padding:10px;border:1px solid #d4dce8;margin:14px 0}.nav a{margin-right:8px;color:#1459a6}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#172b45;color:#f2f6fc;padding:12px;border-radius:5px;font-size:14px}.panel{background:#fff;border:1px solid #d4dce8;padding:12px;border-radius:5px}.footer{padding:16px;text-align:center;font-size:13px;color:#657184}a{color:#1459a6}
+</style>
 </head>
 <body>
-<h1>JAVASCRIPT NOTES</h1>
-<p>JavaScript is a programming language that can make web pages interactive. This lesson is text only, so it can be read without JavaScript running.</p>
-<p><a href="index.html">Home</a> | <a href="html.html">HTML</a> | <a href="css.html">CSS</a></p>
-<hr>
+<div class="header"><a href="index.html"><b>ERIC'S WEB HUB — LITE</b></a><div>LESSON 03 · JAVASCRIPT</div></div>
+<div class="main">
+<h1>JavaScript Basics</h1>
+<p>JavaScript is a programming language. It can make web pages interactive. You can also use it to solve problems and build programs.</p>
+<div class="nav"><a href="index.html">Home</a><a href="html.html">HTML</a><a href="css.html">CSS</a></div>
 <h2>1. Display a message</h2>
 <pre>console.log("Hello world");</pre>
 <p>console.log displays information in the developer console.</p>
 <h2>2. Variables</h2>
 <pre>let age = 17;
 const name = "Eric";</pre>
-<p>let creates a variable that can be reassigned. const creates a variable that cannot be reassigned.</p>
+<p>let creates a variable whose value can change. const creates a variable that cannot be reassigned.</p>
 <h2>3. Data types</h2>
 <pre>let name = "Eric";  // String
 let age = 17;       // Number
@@ -36,7 +40,7 @@ if (mark >= 50) {
 } else {
   console.log("Fail");
 }</pre>
-<p>An if statement runs code when a condition is true. else runs when it is false.</p>
+<p>if runs code when a condition is true. else runs when it is false.</p>
 <h2>6. Loops</h2>
 <pre>for (let i = 1; i <= 5; i++) {
   console.log(i);
@@ -68,7 +72,9 @@ console.log(student.name);</pre>
 });</pre>
 <p>An event lets code respond to an action, such as a click.</p>
 <h2>Practice</h2>
-<p>Change the name, age and mark in the examples. Predict the output, then run the code in a modern browser or your Spck Editor.</p>
-<p><a href="index.html">Back to Lite home</a></p>
+<p>Change the name, age and mark in the examples. Predict what the code will display, then try it in Spck Editor or a modern browser.</p>
+<div class="panel"><b>Learning tip:</b> Start with variables and console.log. Learn one new idea at a time before moving to the DOM.</div>
+<p><a href="index.html">← Back to lesson home</a></p>
+</div><div class="footer">Eric's Web Hub · Keep learning</div>
 </body>
 </html>

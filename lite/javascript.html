@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JavaScript Notes - Eric's Web Hub Lite</title>
+</head>
+<body>
+<h1>JAVASCRIPT NOTES</h1>
+<p>JavaScript is a programming language that can make web pages interactive. This lesson is text only, so it can be read without JavaScript running.</p>
+<p><a href="index.html">Home</a> | <a href="html.html">HTML</a> | <a href="css.html">CSS</a></p>
+<hr>
+<h2>1. Display a message</h2>
+<pre>console.log("Hello world");</pre>
+<p>console.log displays information in the developer console.</p>
+<h2>2. Variables</h2>
+<pre>let age = 17;
+const name = "Eric";</pre>
+<p>let creates a variable that can be reassigned. const creates a variable that cannot be reassigned.</p>
+<h2>3. Data types</h2>
+<pre>let name = "Eric";  // String
+let age = 17;       // Number
+let student = true; // Boolean
+let answer = null;  // Empty value</pre>
+<h2>4. Operators</h2>
+<pre>let a = 10;
+let b = 5;
+console.log(a + b); // 15
+console.log(a - b); // 5
+console.log(a * b); // 50
+console.log(a / b); // 2</pre>
+<h2>5. Conditions</h2>
+<pre>let mark = 70;
+if (mark >= 50) {
+  console.log("Pass");
+} else {
+  console.log("Fail");
+}</pre>
+<p>An if statement runs code when a condition is true. else runs when it is false.</p>
+<h2>6. Loops</h2>
+<pre>for (let i = 1; i <= 5; i++) {
+  console.log(i);
+}</pre>
+<p>A loop repeats instructions. This example displays numbers 1 to 5.</p>
+<h2>7. Functions</h2>
+<pre>function greet(name) {
+  return "Hello " + name;
+}
+console.log(greet("Eric"));</pre>
+<p>A function is a reusable block of code. return sends a result back.</p>
+<h2>8. Arrays</h2>
+<pre>let fruits = ["Mango", "Apple", "Banana"];
+console.log(fruits[0]);</pre>
+<p>An array stores a list. The first item has index 0.</p>
+<h2>9. Objects</h2>
+<pre>let student = {
+  name: "Eric",
+  age: 17
+};
+console.log(student.name);</pre>
+<p>An object groups related information using properties.</p>
+<h2>10. The DOM</h2>
+<p>The DOM lets JavaScript find and change elements on a web page.</p>
+<pre>document.getElementById("title").textContent = "Welcome";</pre>
+<h2>11. Events</h2>
+<pre>button.addEventListener("click", function() {
+  console.log("Button clicked");
+});</pre>
+<p>An event lets code respond to an action, such as a click.</p>
+<h2>Practice</h2>
+<p>Change the name, age and mark in the examples. Predict the output, then run the code in a modern browser or your Spck Editor.</p>
+<p><a href="index.html">Back to Lite home</a></p>
+</body>
+</html>

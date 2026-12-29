@@ -6,6 +6,37 @@
 <title>HTML Basics - Eric's Web Hub</title>
 <style>
 body{margin:0;background:#eef2f7;color:#202b3c;font:16px Arial,sans-serif;line-height:1.6}.header{background:#10233f;color:white;padding:15px}.header a{color:white;text-decoration:none}.main{max-width:760px;margin:auto;padding:15px}h1{font-size:25px;margin:0}h2{font-size:19px;color:#174f91;margin-top:24px}p{margin:10px 0}.nav{background:#fff;padding:10px;border:1px solid #d4dce8;margin:14px 0;border-radius:7px}.nav a{display:inline-block;margin:4px 5px 4px 0;padding:7px 12px;background:#eaf2fc;border:1px solid #c6d8ee;border-radius:18px;color:#174f91;text-decoration:none;font-weight:bold}.nav a:hover{background:#174f91;color:#fff}.main a:not(.nav a){color:#1459a6;font-weight:bold;text-decoration:none;border-bottom:2px solid #9bb9dc;padding:2px}.main a:not(.nav a):hover{color:#0b315d;border-color:#0b315d}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#172b45;color:#f2f6fc;padding:12px;border-radius:5px;font-size:14px}.panel{background:#fff;border:1px solid #d4dce8;padding:12px;border-radius:5px}.footer{padding:16px;text-align:center;font-size:13px;color:#657184}a{color:#1459a6}
+
+/* Shared display preferences, matching the main website. */
+html[data-site-theme="dark"] body{background:#0b1220!important;color:#e7edf7!important}
+html[data-site-theme="dark"] .header{background:#101b2d!important;color:#f7f9ff!important}
+html[data-site-theme="dark"] .hero{background:#1b2c48!important;color:#f7f9ff!important}
+html[data-site-theme="dark"] .card,html[data-site-theme="dark"] .panel,html[data-site-theme="dark"] .nav,html[data-site-theme="dark"] .note{background:#17263c!important;color:#e7edf7!important;border-color:#405572!important}
+html[data-site-theme="dark"] h2,html[data-site-theme="dark"] .card b{color:#c5d2ff!important}
+html[data-site-theme="dark"] p,html[data-site-theme="dark"] li,html[data-site-theme="dark"] .footer{color:#c1ccdc}
+html[data-site-theme="dark"] a{color:#b9c5ff}
+html[data-site-theme="dark"] .nav a{background:#263b59!important;color:#f4f7fb!important;border-color:#526783!important}
+html[data-site-theme="dark"] pre{background:#080f1c!important;color:#f2f6fc!important}
+html[data-site-theme="light"] body{background:#eef2f7;color:#202b3c}
+#hub-eye-overlay{position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:rgba(255,190,100,.3);opacity:0}
+html[data-eye-protection="low"] #hub-eye-overlay{opacity:.12}
+html[data-eye-protection="medium"] #hub-eye-overlay{opacity:.22}
+html[data-eye-protection="high"] #hub-eye-overlay{opacity:.34}
+#hub-display-tools{position:fixed;right:12px;bottom:12px;z-index:2147483001;font:13px/1.45 Arial,sans-serif}
+#hub-display-toggle{border:1px solid #65738a;border-radius:22px;padding:10px 13px;background:#18243b;color:#fff;font-weight:bold;box-shadow:0 3px 12px rgba(0,0,0,.25);cursor:pointer}
+#hub-display-panel{position:absolute;right:0;bottom:50px;width:240px;max-width:calc(100vw - 34px);padding:13px;background:#fff;color:#182338;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.3)}
+#hub-display-panel[hidden]{display:none}
+#hub-display-panel label{display:block;margin:10px 0 4px;font-weight:bold}
+#hub-display-panel select{display:block;width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#182338;font-size:14px}
+#hub-display-panel p{font-size:11px;color:#667085;margin:10px 0 0}
+.hub-display-heading{font-weight:bold}
+#hub-display-close{float:right;border:0;background:transparent;color:#182338;font-size:22px;padding:0 5px;cursor:pointer}
+html[data-site-theme="dark"] #hub-display-panel{background:#172235;color:#f4f7fb;border-color:#405572}
+html[data-site-theme="dark"] #hub-display-panel select{background:#0b1424;color:#f4f7fb;border-color:#526783}
+html[data-site-theme="dark"] #hub-display-panel p{color:#c1ccdc}
+html[data-site-theme="dark"] #hub-display-close{color:#fff}
+@media(max-width:520px){#hub-display-toggle span{display:none}#hub-display-toggle{width:42px;height:42px;padding:0;font-size:19px}}
+
 </style>
 </head>
 <body>
@@ -43,5 +74,38 @@ body{margin:0;background:#eef2f7;color:#202b3c;font:16px Arial,sans-serif;line-h
 <p>Create a page with one heading, two paragraphs and a link to another page.</p>
 <p><a href="index.html">← Back to lesson home</a></p>
 </div><div class="footer">Eric's Web Hub · Keep learning</div>
+
+<script>
+(function(){
+"use strict";
+var KEY="ericHubDisplaySettings",settings={theme:"system",eye:"off"};
+try{var saved=JSON.parse(localStorage.getItem(KEY)||"{}");if(saved&&typeof saved==="object"){if(saved.theme)settings.theme=saved.theme;if(saved.eye)settings.eye=saved.eye;}}catch(e){}
+var root=document.documentElement;
+function apply(){
+ var light=false;
+ try{light=settings.theme==="light"||(settings.theme==="system"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches);}catch(e){}
+ root.setAttribute("data-site-theme",light?"light":"dark");
+ root.setAttribute("data-eye-protection",settings.eye);
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(settings));}catch(e){}apply();}
+apply();
+function mount(){
+ if(document.getElementById("hub-display-tools"))return;
+ var overlay=document.createElement("div");overlay.id="hub-eye-overlay";overlay.setAttribute("aria-hidden","true");document.body.appendChild(overlay);
+ var wrap=document.createElement("div");wrap.id="hub-display-tools";
+ wrap.innerHTML='<button type="button" id="hub-display-toggle" aria-expanded="false" aria-controls="hub-display-panel">☼ <span>Display</span></button><section id="hub-display-panel" hidden><div class="hub-display-heading"><button type="button" id="hub-display-close" aria-label="Close">×</button>Display settings</div><label for="hub-theme-choice">Site theme</label><select id="hub-theme-choice"><option value="system">Follow device</option><option value="dark">Dark mode</option><option value="light">Light mode</option></select><label for="hub-eye-choice">Eye protection</label><select id="hub-eye-choice"><option value="off">Off</option><option value="low">Low — subtle warmth</option><option value="medium">Medium</option><option value="high">High — warm screen</option></select><p>Your choices are saved on this device and shared with the main website.</p></section>';
+ document.body.appendChild(wrap);
+ var panel=wrap.querySelector("#hub-display-panel"),toggle=wrap.querySelector("#hub-display-toggle");
+ var theme=wrap.querySelector("#hub-theme-choice"),eye=wrap.querySelector("#hub-eye-choice");
+ theme.value=settings.theme;eye.value=settings.eye;
+ toggle.onclick=function(){panel.hidden=!panel.hidden;toggle.setAttribute("aria-expanded",panel.hidden?"false":"true");};
+ wrap.querySelector("#hub-display-close").onclick=function(){panel.hidden=true;toggle.setAttribute("aria-expanded","false");};
+ theme.onchange=function(){settings.theme=theme.value;save();};
+ eye.onchange=function(){settings.eye=eye.value;save();};
+}
+if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",mount);}else{mount();}
+})();
+</script>
+
 </body>
 </html>

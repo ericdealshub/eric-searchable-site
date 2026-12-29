@@ -3,39 +3,31 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CSS Notes - Eric's Web Hub Lite</title>
+<title>CSS Basics - Eric's Web Hub</title>
+<style>
+body{margin:0;background:#eef2f7;color:#202b3c;font:16px Arial,sans-serif;line-height:1.6}.header{background:#10233f;color:white;padding:15px}.header a{color:white;text-decoration:none}.main{max-width:760px;margin:auto;padding:15px}h1{font-size:25px;margin:0}h2{font-size:19px;color:#174f91;margin-top:24px}p{margin:10px 0}.nav{background:#fff;padding:10px;border:1px solid #d4dce8;margin:14px 0}.nav a{margin-right:8px;color:#1459a6}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#172b45;color:#f2f6fc;padding:12px;border-radius:5px;font-size:14px}.panel{background:#fff;border:1px solid #d4dce8;padding:12px;border-radius:5px}.footer{padding:16px;text-align:center;font-size:13px;color:#657184}a{color:#1459a6}
+</style>
 </head>
 <body>
-<h1>CSS NOTES</h1>
-<p>CSS means Cascading Style Sheets. It controls how HTML elements look.</p>
-<p><a href="index.html">Home</a> | <a href="html.html">HTML</a> | <a href="javascript.html">JavaScript</a></p>
-<hr>
-<h2>1. A first CSS rule</h2>
+<div class="header"><a href="index.html"><b>ERIC'S WEB HUB — LITE</b></a><div>LESSON 02 · CSS</div></div>
+<div class="main">
+<h1>CSS Basics</h1>
+<p>CSS means Cascading Style Sheets. It controls how HTML elements look, including colours, text size and spacing.</p>
+<div class="nav"><a href="index.html">Home</a><a href="html.html">HTML</a><a href="javascript.html">JavaScript</a></div>
+<h2>1. Your first CSS rule</h2>
 <pre>p {
   color: blue;
   font-size: 16px;
 }</pre>
-<p>The selector p chooses paragraphs. The declarations inside the braces change their appearance.</p>
+<div class="panel">The selector p chooses all paragraphs. The rules inside the braces make their text blue and set its size.</div>
 <h2>2. Three ways to use CSS</h2>
-<p>Inline CSS:</p>
-<pre>&lt;p style="color: blue;"&gt;Hello&lt;/p&gt;</pre>
-<p>Internal CSS, inside the head element:</p>
-<pre>&lt;style&gt;
+<p><b>Inline CSS:</b></p><pre>&lt;p style="color: blue;"&gt;Hello&lt;/p&gt;</pre>
+<p><b>Internal CSS:</b> place this inside the head element.</p><pre>&lt;style&gt;
 p { color: blue; }
 &lt;/style&gt;</pre>
-<p>External CSS, in a separate file:</p>
-<pre>&lt;link rel="stylesheet" href="style.css"&gt;</pre>
-<h2>3. Common properties</h2>
-<ul>
-<li>color: text colour.</li>
-<li>background-color: background colour.</li>
-<li>font-size: text size.</li>
-<li>font-family: typeface.</li>
-<li>text-align: text alignment.</li>
-<li>margin: space outside an element.</li>
-<li>padding: space inside an element.</li>
-<li>border: line around an element.</li>
-</ul>
+<p><b>External CSS:</b> connect a separate file.</p><pre>&lt;link rel="stylesheet" href="style.css"&gt;</pre>
+<h2>3. Useful properties</h2>
+<ul><li>color: text colour.</li><li>background-color: background colour.</li><li>font-size: text size.</li><li>font-family: typeface.</li><li>text-align: text alignment.</li><li>margin: space outside.</li><li>padding: space inside.</li><li>border: line around an element.</li></ul>
 <h2>4. Example</h2>
 <pre>body {
   background-color: white;
@@ -44,16 +36,11 @@ p { color: blue; }
 h1 {
   color: navy;
 }</pre>
-<h2>5. Advice for basic phones</h2>
-<ul>
-<li>Keep CSS small and simple.</li>
-<li>Do not make content depend on CSS to appear.</li>
-<li>Use readable text and a plain background.</li>
-<li>Make links easy to recognise.</li>
-<li>Remember that old browsers may ignore newer CSS.</li>
-</ul>
+<h2>5. Good habits</h2>
+<ul><li>Keep styles small and simple.</li><li>Use readable text sizes.</li><li>Make sure the words still make sense without styling.</li><li>Test your page on a small screen.</li></ul>
 <h2>Practice</h2>
-<p>Make all paragraphs blue and make the main heading larger. Test the page with CSS turned off: the words should still be readable.</p>
-<p><a href="index.html">Back to Lite home</a></p>
+<p>Make paragraphs blue and make the main heading larger. Try changing blue to green.</p>
+<p><a href="index.html">← Back to lesson home</a></p>
+</div><div class="footer">Eric's Web Hub · Keep learning</div>
 </body>
 </html>

@@ -141,7 +141,6 @@ function render(){if(active==="dashboard")dashboard();else if(active==="subjects
 function dashboard(){
 const today=new Date().toISOString().slice(0,10);
 const pcm=subjects.filter(s=>["chem","phys","math"].includes(s.id));
-const pcmTotal=pcm.reduce((n,s)=>n+s.topics.length,0);
 const pcmGuideDone=pcm.reduce((n,s)=>n+mastered(s),0);const pcmLessonDone=Object.values(data.pcmDone||{}).filter(Boolean).length;const pcmLessonTotal=64;const pcmDone=pcmGuideDone+pcmLessonDone;const pcmTotal=pcm.reduce((n,s)=>n+s.topics.length,0)+pcmLessonTotal;const combinedPct=Math.round(pcmDone/pcmTotal*100);
 const weak=pcm.slice().sort((a,b)=>mastered(a)/a.topics.length-mastered(b)/b.topics.length)[0]||subjects[0];
 const nextIndex=weak.topics.findIndex((t,i)=>!data.done[key(weak.id,i)]);

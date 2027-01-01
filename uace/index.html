@@ -147,7 +147,7 @@ const nextIndex=weak.topics.findIndex((t,i)=>!data.done[key(weak.id,i)]);
 const nextTopic=nextIndex>=0?weak.topics[nextIndex]:weak.topics[0];
 const tasks=[["chem","Chemistry","Review one concept and solve two questions."],["phys","Physics","Draw one diagram and solve one numerical problem."],["math","Principal Mathematics","Complete three problems and check every step."]];
 const taskDone=tasks.filter(t=>data.daily["target-"+today+"-"+t[0]]).length;
-const days=Object.keys(data.daily).filter(k=>/^\\d{4}-\\d{2}-\\d{2}$/.test(k)).length;
+const days=Object.keys(data.daily).filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(k)).length;
 el("view").innerHTML='<section class="panel" style="background:linear-gradient(120deg,#102e55,#124d70 60%,#116a70)!important;color:#fff!important;border-color:#39789a!important"><div class="eyebrow">YOUR STUDY SPACE • S6 UACE</div><h2 style="color:#fff!important;font-size:clamp(1.5rem,3vw,2.2rem)">Make today count.</h2><p style="color:#d8eafa!important">A focused session, followed by honest practice and corrections, moves you closer to mastery.</p><div class="chips"><span class="chip">PCM focus</span><span class="chip">Daily target: 1–2 hours</span><span class="chip">'+combinedPct+'% combined PCM progress</span></div></section>'+
 '<div class="layout"><div>'+
 '<section class="panel"><div class="eyebrow">CONTINUE LEARNING</div><h2>'+weak.name+' — '+nextTopic[0]+'</h2><p class="muted">Your next suggested topic in the subject that currently has the lowest recorded mastery. You can change subjects at any time.</p><div class="actions"><button class="btn primary" id="continueLesson">Continue this lesson →</button><button class="btn" id="openPcm">Open complete PCM library</button></div></section>'+

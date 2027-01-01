@@ -3,7 +3,7 @@
 A mobile-friendly learning and revision area for Chemistry, Physics, Mathematics, ICT and General Paper, hosted within Eric's Web Hub.
 
 ## Features
-- Five subject pathways with 70 topic guides.
+- Five subject pathways with 68 topic guides.
 - Learning goals, explanations, worked ideas and retrieval prompts.
 - Self-reported topic mastery and subject progress.
 - Mixed-subject quick test with instant explanations and score history.

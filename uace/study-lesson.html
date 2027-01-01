@@ -31,6 +31,11 @@
  .paper .diagram svg{min-width:500px}
 }
 
+/* Chemistry worked calculations use the same numbered-step visual language. */
+.paper .example ol{list-style:none;counter-reset:chem-step;padding:0;margin:10px 0}
+.paper .example ol li{counter-increment:chem-step;position:relative;padding:8px 9px 8px 52px;margin:7px 0;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.paper .example ol li:before{content:"Step " counter(chem-step);position:absolute;left:9px;top:9px;color:var(--brand);font-size:12px;font-weight:750}
+.paper .example>p{margin:8px 0}
 /* Consistent subject lesson structure and readable worked solutions */
 .lesson-index{padding:13px 15px;margin:0 0 25px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
 .lesson-index>b{display:block;margin-bottom:9px;color:var(--brand);font-size:14px;text-transform:uppercase;letter-spacing:.05em}
